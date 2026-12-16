@@ -1,0 +1,20 @@
+node_modules
+.next
+out
+coverage
+.env.local
+.env*.local
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts
+.superpowers/
+
+# Project-local git worktrees
+.worktrees/
+
+# Temporary read-only porting reference (deleted in Task 16)
+legacy-sql/
+
+# Local Pyodide wheel cache & copied static runtime assets
+.cache/
+public/pyodide/

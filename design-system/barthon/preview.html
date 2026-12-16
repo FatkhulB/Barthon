@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <title>Barthon Design System Preview — Python Cobalt-Cyan &amp; Warm Gold</title>
+    <link rel="stylesheet" href="./tokens.css" />
+    <style>
+      body { font-family: var(--font-body); background: var(--color-background); color: var(--color-foreground); margin: 0; padding: 32px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 16px; }
+      .swatch { border: 1px solid var(--color-border); border-radius: 10px; padding: 14px; background: var(--color-card); }
+      .chip { height: 40px; border-radius: 6px; margin-bottom: 8px; display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 12px; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <main style="max-width: 960px; margin: 0 auto;">
+      <h1>Barthon Design Tokens Preview</h1>
+      <p>Precision REPL &times; Tactile Mastery &mdash; Cobalt-Cyan &amp; Warm Python Gold.</p>
+      <div class="grid">
+        <div class="swatch"><div class="chip" style="background: var(--color-primary); color: var(--color-on-primary);">Primary #0369A1</div><div>--color-primary</div></div>
+        <div class="swatch"><div class="chip" style="background: var(--color-accent); color: var(--color-on-accent);">Accent #B45309</div><div>--color-accent</div></div>
+        <div class="swatch"><div class="chip" style="background: var(--color-success); color: var(--color-on-success);">Success #15803D</div><div>--color-success</div></div>
+        <div class="swatch"><div class="chip" style="background: var(--color-destructive); color: var(--color-on-destructive);">Error #DC2626</div><div>--color-destructive</div></div>
+      </div>
+    </main>
+  </body>
+</html>

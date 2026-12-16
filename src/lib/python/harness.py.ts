@@ -11,6 +11,7 @@ import copy
 import io
 import json
 import math
+import operator as _real_operator
 import os
 import posixpath
 import sys
@@ -21,6 +22,7 @@ import types
 _SANDBOX_ROOT = "/sandbox"
 _MAX_DF_FETCH_ROWS = 5000
 _MAX_TRACE_STEPS = 100000
+_MAX_LOOP_STEPS = 100000
 
 _BLOCKED_MODULES = frozenset({
     "js",
@@ -49,6 +51,21 @@ _BLOCKED_MODULES = frozenset({
     "nt",
     "webbrowser",
     "shutil",
+    "sys",
+    "_io",
+    "inspect",
+    "pathlib",
+    "tempfile",
+    "glob",
+    "zipfile",
+    "tarfile",
+    "sqlite3",
+    "linecache",
+    "runpy",
+    "code",
+    "pdb",
+    "marshal",
+    "pickle",
 })
 
 _BLOCKED_OS_ATTRS = frozenset({
@@ -136,9 +153,27 @@ def _safe_open(file, mode="r", *args, **kwargs):
     return builtins.open(norm, mode, *args, **kwargs)
 
 
+class _SafeOsPathProxy:
+    sep = "/"
+    join = staticmethod(posixpath.join)
+    normpath = staticmethod(posixpath.normpath)
+    basename = staticmethod(posixpath.basename)
+    dirname = staticmethod(posixpath.dirname)
+    splitext = staticmethod(posixpath.splitext)
+    split = staticmethod(posixpath.split)
+    isabs = staticmethod(posixpath.isabs)
+    commonpath = staticmethod(posixpath.commonpath)
+
+    def __getattr__(self, name):
+        raise BarthonBlockedError(f"BLOCKED_OS_PATH:{name}")
+
+
+_SAFE_OS_PATH_PROXY = _SafeOsPathProxy()
+
+
 def _make_safe_os():
     safe_os = types.SimpleNamespace(
-        path=posixpath,
+        path=_SAFE_OS_PATH_PROXY,
         sep="/",
         linesep="\n",
         curdir=".",
@@ -152,17 +187,117 @@ def _make_safe_os():
 
 _SAFE_OS_PROXY = _make_safe_os()
 
+_SAFE_IO_EXPORTS = frozenset({
+    "StringIO",
+    "BytesIO",
+    "TextIOBase",
+    "BufferedIOBase",
+    "IOBase",
+})
+
+
+class _SafeIoProxy:
+    StringIO = io.StringIO
+    BytesIO = io.BytesIO
+    TextIOBase = io.TextIOBase
+    BufferedIOBase = io.BufferedIOBase
+    IOBase = io.IOBase
+
+    def __getattr__(self, name):
+        raise BarthonBlockedError(f"BLOCKED_IO:{name}")
+
+
+_SAFE_IO_PROXY = _SafeIoProxy()
+
+
+def _check_attr_name(name: str):
+    s = str(name)
+    for part in s.split("."):
+        if part.startswith("_") or part in _BLOCKED_DUNDER_ATTRS or part in _BLOCKED_OS_ATTRS:
+            raise BarthonBlockedError("BLOCKED: restricted attribute")
+
+
+def _safe_attrgetter(*attrs):
+    for attr in attrs:
+        _check_attr_name(attr)
+    return _real_operator.attrgetter(*attrs)
+
+
+def _safe_methodcaller(name, *args, **kwargs):
+    _check_attr_name(name)
+    return _real_operator.methodcaller(name, *args, **kwargs)
+
+
+def _make_safe_operator():
+    ns = {}
+    for name in dir(_real_operator):
+        if name.startswith("_") or name in ("attrgetter", "methodcaller"):
+            continue
+        ns[name] = getattr(_real_operator, name)
+    ns["attrgetter"] = _safe_attrgetter
+    ns["methodcaller"] = _safe_methodcaller
+    return types.SimpleNamespace(**ns)
+
+
+_SAFE_OPERATOR_PROXY = _make_safe_operator()
+
+
+def _safe_getattr(obj, name, *default):
+    s = str(name)
+    if s.startswith("__") or s in _BLOCKED_DUNDER_ATTRS or s in _BLOCKED_OS_ATTRS:
+        raise BarthonBlockedError("BLOCKED: restricted attribute")
+    if len(default) > 0:
+        return builtins.getattr(obj, name, default[0])
+    return builtins.getattr(obj, name)
+
+
+def _safe_hasattr(obj, name):
+    s = str(name)
+    if s.startswith("__") or s in _BLOCKED_DUNDER_ATTRS or s in _BLOCKED_OS_ATTRS:
+        raise BarthonBlockedError("BLOCKED: restricted attribute")
+    return builtins.hasattr(obj, name)
+
+
+def _safe_setattr(obj, name, value):
+    s = str(name)
+    if s.startswith("__") or s in _BLOCKED_DUNDER_ATTRS or s in _BLOCKED_OS_ATTRS:
+        raise BarthonBlockedError("BLOCKED: restricted attribute")
+    return builtins.setattr(obj, name, value)
+
+
+def _safe_delattr(obj, name):
+    s = str(name)
+    if s.startswith("__") or s in _BLOCKED_DUNDER_ATTRS or s in _BLOCKED_OS_ATTRS:
+        raise BarthonBlockedError("BLOCKED: restricted attribute")
+    return builtins.delattr(obj, name)
+
 
 def _safe_import(name, globals=None, locals=None, fromlist=(), level=0):
     root = str(name).split(".")[0]
     if root in _BLOCKED_MODULES:
         raise BarthonBlockedError(f"BLOCKED_IMPORT:{name}")
     if root == "os":
+        if name != "os" and name != "os.path":
+            raise BarthonBlockedError(f"BLOCKED_OS:{name}")
         if fromlist:
             for item in fromlist:
                 if item == "*" or item in _BLOCKED_OS_ATTRS:
                     raise BarthonBlockedError(f"BLOCKED_OS:{item}")
+        if name == "os.path":
+            return _SAFE_OS_PATH_PROXY
         return _SAFE_OS_PROXY
+    if root == "io":
+        if fromlist:
+            for item in fromlist:
+                if item not in _SAFE_IO_EXPORTS:
+                    raise BarthonBlockedError(f"BLOCKED_IO:{item}")
+        return _SAFE_IO_PROXY
+    if root == "operator":
+        if fromlist:
+            for item in fromlist:
+                if item == "*" or item.startswith("_"):
+                    raise BarthonBlockedError(f"BLOCKED_OPERATOR:{item}")
+        return _SAFE_OPERATOR_PROXY
     return builtins.__import__(name, globals, locals, fromlist, level)
 
 
@@ -172,6 +307,10 @@ def _build_sandbox_builtins():
         b.pop(blocked, None)
     b["__import__"] = _safe_import
     b["open"] = _safe_open
+    b["getattr"] = _safe_getattr
+    b["hasattr"] = _safe_hasattr
+    b["setattr"] = _safe_setattr
+    b["delattr"] = _safe_delattr
     return b
 
 
@@ -341,15 +480,41 @@ def _analyze_ast(code: str):
                         if alias.name == "*" or alias.name in _BLOCKED_OS_ATTRS:
                             reason = f"BLOCKED_OS:{alias.name}"
                             break
+                elif root == "io":
+                    for alias in node.names:
+                        if alias.name not in _SAFE_IO_EXPORTS:
+                            reason = f"BLOCKED_IO:{alias.name}"
+                            break
+                elif root == "operator":
+                    for alias in node.names:
+                        if alias.name == "*" or alias.name.startswith("_"):
+                            reason = f"BLOCKED_OPERATOR:{alias.name}"
+                            break
             elif isinstance(node, ast.Attribute):
                 if node.attr in _BLOCKED_DUNDER_ATTRS:
                     reason = f"BLOCKED_ATTR:{node.attr}"
                 elif isinstance(node.value, ast.Name) and node.value.id == "os" and node.attr in _BLOCKED_OS_ATTRS:
                     reason = f"BLOCKED_OS:{node.attr}"
+                elif isinstance(node.value, ast.Name) and node.value.id == "io" and node.attr not in _SAFE_IO_EXPORTS:
+                    reason = f"BLOCKED_IO:{node.attr}"
+                elif (
+                    isinstance(node.value, ast.Attribute)
+                    and isinstance(node.value.value, ast.Name)
+                    and node.value.value.id == "os"
+                    and node.value.attr == "path"
+                    and node.attr == "os"
+                ):
+                    reason = "BLOCKED_OS:path.os"
             elif isinstance(node, ast.Call):
                 if isinstance(node.func, ast.Name):
                     if node.func.id in _BLOCKED_CALLS:
                         reason = f"BLOCKED_CALL:{node.func.id}"
+                    elif node.func.id in ("getattr", "hasattr", "setattr", "delattr") and len(node.args) >= 2:
+                        attr_arg = node.args[1]
+                        if isinstance(attr_arg, ast.Constant) and isinstance(attr_arg.value, str):
+                            av = attr_arg.value
+                            if av.startswith("__") or av in _BLOCKED_DUNDER_ATTRS or av in _BLOCKED_OS_ATTRS:
+                                reason = f"BLOCKED_ATTR:{av}"
                     elif node.func.id == "open":
                         target_arg = node.args[0] if node.args else None
                         if target_arg is None:
@@ -630,7 +795,6 @@ def barthon_reset(setup_code: str, mutation_code: str = "") -> str:
     os.makedirs(_SANDBOX_ROOT, exist_ok=True)
     os.chdir(_SANDBOX_ROOT)
     _base_ns.clear()
-    _forks.clear()
     exec_ns = {"__builtins__": vars(builtins)}
     if setup_code and setup_code.strip():
         exec(compile(setup_code, "<barthon_setup>", "exec"), exec_ns)
@@ -644,13 +808,27 @@ def barthon_reset(setup_code: str, mutation_code: str = "") -> str:
     return "ok"
 
 
-def barthon_create_fork(fork_id: str, source: str = "active", mutation_code: str = "", replay_writes=None) -> str:
+def barthon_create_fork(
+    fork_id: str,
+    source: str = "active",
+    mutation_code: str = "",
+    replay_writes=None,
+    base_setup_code: str = "",
+    base_mutation_code: str = "",
+) -> str:
     if source == "active":
         base = _active_ns
     elif source == "base":
         base = _base_ns
     elif source == "empty":
         base = {}
+    elif source == "snapshot":
+        exec_ns = {"__builtins__": vars(builtins)}
+        if base_setup_code and base_setup_code.strip():
+            exec(compile(base_setup_code, "<barthon_setup>", "exec"), exec_ns)
+        if base_mutation_code and base_mutation_code.strip():
+            exec(compile(base_mutation_code, "<barthon_mutation>", "exec"), exec_ns)
+        base = {k: v for k, v in exec_ns.items() if k != "__builtins__"}
     else:
         base = _forks[source]
     ns = _clone_ns(base)
@@ -696,7 +874,7 @@ def _err_payload(code_str: str, err_type: str, msg: str, duration_ms: int, linen
     return json.dumps({"ok": False, "durationMs": duration_ms, "error": err}, allow_nan=False)
 
 
-def barthon_run(code: str, target: str = "active", max_rows: int = 1000, expr_only: bool = False) -> str:
+def barthon_run(code: str, target: str = "active", max_rows: int = 1000, expr_only: bool = False, count_ops: bool = True) -> str:
     t0 = time.perf_counter()
     target_ns = _active_ns if target == "active" else _forks.get(target)
     if target_ns is None:
@@ -720,10 +898,24 @@ def barthon_run(code: str, target: str = "active", max_rows: int = 1000, expr_on
     last_value = None
     has_expr_value = False
     assigned_df = None
+    op_count = 0
 
+    def _op_tracer(frame, event, arg):
+        nonlocal op_count
+        if frame.f_code.co_filename != "<barthon_user>":
+            return None
+        if event == "line":
+            op_count += 1
+            if op_count > _MAX_LOOP_STEPS:
+                raise _TraceLimitReached()
+        return _op_tracer
+
+    prev_trace = sys.gettrace()
     try:
         with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
             if tree.body:
+                if count_ops:
+                    sys.settrace(_op_tracer)
                 last_stmt = tree.body[-1]
                 if isinstance(last_stmt, ast.Expr):
                     prefix = ast.Module(body=tree.body[:-1], type_ignores=[])
@@ -738,6 +930,9 @@ def barthon_run(code: str, target: str = "active", max_rows: int = 1000, expr_on
                         candidate = ns.get(last_stmt.targets[0].id)
                         if _is_dataframe(candidate):
                             assigned_df = candidate
+    except _TraceLimitReached:
+        duration_ms = int(round((time.perf_counter() - t0) * 1000))
+        return _err_payload("TIMEOUT", "StepLimitError", f"STEP_LIMIT:{_MAX_LOOP_STEPS}", duration_ms)
     except BarthonBlockedError as exc:
         duration_ms = int(round((time.perf_counter() - t0) * 1000))
         lineno, col_offset = _extract_user_error_location(exc)
@@ -746,6 +941,9 @@ def barthon_run(code: str, target: str = "active", max_rows: int = 1000, expr_on
         duration_ms = int(round((time.perf_counter() - t0) * 1000))
         lineno, col_offset = _extract_user_error_location(exc)
         return _err_payload("RUNTIME", type(exc).__name__, str(exc), duration_ms, lineno, col_offset)
+    finally:
+        if count_ops:
+            sys.settrace(prev_trace)
 
     duration_ms = int(round((time.perf_counter() - t0) * 1000))
     df_preview = None
@@ -772,7 +970,7 @@ def barthon_run(code: str, target: str = "active", max_rows: int = 1000, expr_on
         "valueJson": value_json,
         "valueType": value_type,
         "locals": _summarize_locals(ns),
-        "opCount": 0,
+        "opCount": op_count,
         "durationMs": duration_ms,
         "truncated": truncated,
     }

@@ -188,6 +188,7 @@ export interface RunOptions {
   timeoutMs?: number;
   maxRows?: number;
   exprOnly?: boolean;
+  countOps?: boolean;
 }
 
 export interface WorkerTransport {

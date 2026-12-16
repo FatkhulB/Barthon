@@ -441,6 +441,7 @@ function formatLineTokens(lineTokens: PyToken[]): string {
   if (body.length === 0) return "";
 
   const bracketStack: string[] = [];
+  const annotationColonStack: boolean[] = [];
   let result = leadingWs;
   let prevSig: PyToken | null = null;
   let prevOpWasUnary = false;
@@ -450,7 +451,9 @@ function formatLineTokens(lineTokens: PyToken[]): string {
     const tok = body[i];
     if (tok.kind === "whitespace") continue;
     const parenDepth = bracketStack.length;
-    const insideSliceBracket = bracketStack[bracketStack.length - 1] === "[";
+    const topBracket = bracketStack[bracketStack.length - 1];
+    const insideSliceBracket = topBracket === "[";
+    const hasAnnotationColon = annotationColonStack[annotationColonStack.length - 1] ?? false;
 
     if (isProtectedToken(tok)) {
       if (prevSig) {
@@ -460,7 +463,10 @@ function formatLineTokens(lineTokens: PyToken[]): string {
           prevSig.kind === "keyword" ||
           (prevSig.kind === "operator" && !prevOpWasUnary && !prevOpWasKwargEq) ||
           prevSig.text === "," ||
-          (prevSig.text === ":" && !insideSliceBracket)
+          (prevSig.text === ":" && !insideSliceBracket) ||
+          prevSig.text === ")" ||
+          prevSig.text === "]" ||
+          prevSig.text === "}"
         ) {
           result += " ";
         }
@@ -477,19 +483,26 @@ function formatLineTokens(lineTokens: PyToken[]): string {
         if (
           prevSig &&
           (prevSig.kind === "keyword" ||
-            (prevSig.kind === "operator" && !prevOpWasUnary) ||
+            (prevSig.kind === "operator" && !prevOpWasUnary && !prevOpWasKwargEq) ||
             prevSig.text === ",")
         ) {
           result += " ";
         }
         bracketStack.push(tok.text);
+        annotationColonStack.push(false);
         result += tok.text;
       } else if (tok.text === ")" || tok.text === "]" || tok.text === "}") {
         bracketStack.pop();
+        annotationColonStack.pop();
         result += tok.text;
       } else if (tok.text === "," || tok.text === ":" || tok.text === ";") {
         if (prevSig?.text === "," || prevSig?.text === ";") {
           result += " ";
+        }
+        if (tok.text === "," && annotationColonStack.length > 0) {
+          annotationColonStack[annotationColonStack.length - 1] = false;
+        } else if (tok.text === ":" && topBracket === "(" && annotationColonStack.length > 0) {
+          annotationColonStack[annotationColonStack.length - 1] = true;
         }
         result += tok.text;
       } else {
@@ -506,6 +519,8 @@ function formatLineTokens(lineTokens: PyToken[]): string {
       const isKwargEq =
         tok.text === "=" &&
         parenDepth > 0 &&
+        topBracket === "(" &&
+        !hasAnnotationColon &&
         prevSig !== null &&
         (prevSig.kind === "ident" || prevSig.kind === "builtin");
 
@@ -515,7 +530,7 @@ function formatLineTokens(lineTokens: PyToken[]): string {
           (prevSig.kind === "keyword" ||
             prevSig.text === "," ||
             prevSig.text === ":" ||
-            (prevSig.kind === "operator" && prevSig.text !== tok.text))
+            (prevSig.kind === "operator" && prevSig.text !== tok.text && !prevOpWasKwargEq))
         ) {
           result += " ";
         }
@@ -537,7 +552,16 @@ function formatLineTokens(lineTokens: PyToken[]): string {
     // keyword / builtin / ident / number / decorator / unknown
     if (prevSig) {
       if (prevSig.kind === "punct") {
-        if (prevSig.text === "," || prevSig.text === ";" || (prevSig.text === ":" && !insideSliceBracket)) {
+        if (
+          prevSig.text === "," ||
+          prevSig.text === ";" ||
+          (prevSig.text === ":" && !insideSliceBracket) ||
+          ((prevSig.text === ")" || prevSig.text === "]" || prevSig.text === "}") &&
+            (tok.kind === "keyword" ||
+              tok.kind === "builtin" ||
+              tok.kind === "ident" ||
+              tok.kind === "number"))
+        ) {
           result += " ";
         }
       } else if (prevSig.kind === "operator") {

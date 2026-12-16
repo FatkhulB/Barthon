@@ -65,6 +65,7 @@ total
     expect(res.stdout.trim()).toBe("Total: 23000");
     expect(res.valueJson).toBe("23000");
     expect(res.valueType).toBe("int");
+    expect(res.opCount).toBeGreaterThan(0);
     expect(res.locals.some((v) => v.name === "total" && v.repr === "23000")).toBe(true);
   });
 
@@ -135,6 +136,55 @@ len(transaksi)
 
     await forked.dispose();
   });
+
+  it("preserves live fork handles cleanly when parent calls reset()", async () => {
+    await engine.reset(WARUNG_DATASET);
+    const liveFork = await engine.fork();
+
+    await engine.reset({
+      id: "other",
+      title: "Other Dataset",
+      setupCode: `transaksi = [{"sku": "AIR", "qty": 1, "harga": 2000}]`,
+      tables: [],
+      variables: [],
+    });
+
+    const forkRes = await liveFork.run(`len(transaksi)`);
+    expect(forkRes.ok).toBe(true);
+    if (forkRes.ok) {
+      expect(forkRes.valueJson).toBe("2");
+    }
+
+    const parentRes = await engine.run(`len(transaksi)`);
+    expect(parentRes.ok).toBe(true);
+    if (parentRes.ok) {
+      expect(parentRes.valueJson).toBe("1");
+    }
+
+    await liveFork.dispose();
+  });
+
+  it("caps Python loop iterations at _MAX_LOOP_STEPS (STEP_LIMIT) and recovers cleanly via watchdog on C-level stalls", async () => {
+    await engine.reset(WARUNG_DATASET);
+    const stepLimitRes = await engine.run(`while True: pass`, { timeoutMs: 2000 });
+    expect(stepLimitRes.ok).toBe(false);
+    if (!stepLimitRes.ok) {
+      expect(stepLimitRes.error.code).toBe("TIMEOUT");
+      expect(stepLimitRes.error.message).toContain("STEP_LIMIT");
+    }
+
+    const watchdogRes = await engine.run(`sum(range(10**9))`, { timeoutMs: 300 });
+    expect(watchdogRes.ok).toBe(false);
+    if (!watchdogRes.ok) {
+      expect(watchdogRes.error.code).toBe("TIMEOUT");
+    }
+
+    const after = await engine.run(`len(transaksi)`);
+    expect(after.ok).toBe(true);
+    if (after.ok) {
+      expect(after.valueJson).toBe("2");
+    }
+  }, 30_000);
 
   it("terminates runaway infinite loops (TIMEOUT) and transparently replays dataset state (Review Focus #3)", async () => {
     await engine.reset(WARUNG_DATASET);

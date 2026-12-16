@@ -27,6 +27,24 @@ describe("analyze() AST CodeShape & CPython Sandbox Security Guard (Review Focus
       `open("/etc/passwd").read()`,
       `p = "/etc/" + "passwd"\nopen(p).read()`,
       `__import__("subprocess").run(["ls"])`,
+      `import sys`,
+      `import pathlib`,
+      `import importlib`,
+      `import inspect`,
+      `import tempfile`,
+      `import glob`,
+      `import shutil`,
+      `import zipfile`,
+      `import tarfile`,
+      `import sqlite3`,
+      `import pickle`,
+      `import io\nio.open("/etc/passwd")`,
+      `from io import open as io_open\nio_open("/etc/passwd")`,
+      `import os\nos.path.os.system("ls")`,
+      `getattr((), "__subclasses__")`,
+      `hasattr((), "__class__")`,
+      `import operator\noperator.attrgetter("__class__")(1)`,
+      `import operator\noperator.methodcaller("__repr__")(1)`,
     ];
 
     for (const code of hostileSnippets) {
@@ -35,6 +53,25 @@ describe("analyze() AST CodeShape & CPython Sandbox Security Guard (Review Focus
       if (!res.ok) {
         expect(res.error.code).toBe("BLOCKED");
       }
+    }
+
+    // Safe curriculum modules: io.StringIO/BytesIO, operator arithmetic/itemgetter, os.path helpers
+    const safeIoRes = await engine.run(`
+import io
+import operator
+import os
+
+buf = io.StringIO("a,b\\n1,2\\n")
+lines = buf.read().strip().splitlines()
+total = operator.add(10, 20)
+getter = operator.itemgetter("b")
+picked = getter({"a": 1, "b": 2})
+joined = os.path.join("/sandbox", "data.csv")
+(len(lines), total, picked, joined)
+`);
+    expect(safeIoRes.ok).toBe(true);
+    if (safeIoRes.ok) {
+      expect(safeIoRes.valueJson).toBe(`[2,30,2,"/sandbox/data.csv"]`);
     }
 
     const staticCheck = await engine.analyze(`import subprocess`);

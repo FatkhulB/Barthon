@@ -77,6 +77,7 @@ async function handleRequest(msg) {
         msg.target ?? "active",
         msg.maxRows ?? 1000,
         Boolean(msg.exprOnly),
+        msg.countOps ?? true,
       );
       return JSON.parse(raw);
     }
@@ -85,7 +86,11 @@ async function handleRequest(msg) {
       return JSON.parse(raw);
     }
     case "create_fork": {
-      if (msg.requiresPandas || codeNeedsScientificStack(msg.mutationCode ?? "")) {
+      if (
+        msg.requiresPandas ||
+        codeNeedsScientificStack(msg.mutationCode ?? "") ||
+        codeNeedsScientificStack(msg.baseSetupCode ?? "")
+      ) {
         await ensureScientificStack(pyodide);
       }
       callPy(
@@ -95,6 +100,8 @@ async function handleRequest(msg) {
         msg.source ?? "active",
         msg.mutationCode ?? "",
         msg.replayWrites ?? [],
+        msg.baseSetupCode ?? "",
+        msg.baseMutationCode ?? "",
       );
       return undefined;
     }

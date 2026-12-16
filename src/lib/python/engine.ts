@@ -162,6 +162,7 @@ export class CoordinatorPythonEngine implements PythonEngine {
         type: "run",
         code: writeCode,
         target: "active",
+        countOps: false,
       });
     }
   }
@@ -191,6 +192,7 @@ export class CoordinatorPythonEngine implements PythonEngine {
             target: "active",
             maxRows: opts?.maxRows,
             exprOnly: opts?.exprOnly,
+            countOps: opts?.countOps,
           },
           timeoutMs,
         );
@@ -371,7 +373,9 @@ export class CoordinatorPythonEngine implements PythonEngine {
       await this.transport.call<void>({
         type: "create_fork",
         forkId: cfg.forkId,
-        source: "base",
+        source: "snapshot",
+        baseSetupCode: cfg.baseSetupCode,
+        baseMutationCode: cfg.baseMutationCode,
         mutationCode: cfg.forkMutation?.setupCode ?? "",
         replayWrites: cfg.snapshotWrites,
         requiresPandas: cfg.baseRequiresPandas,
@@ -381,6 +385,7 @@ export class CoordinatorPythonEngine implements PythonEngine {
           type: "run",
           code: fw,
           target: cfg.forkId,
+          countOps: false,
         });
       }
       builtAtGen = this.generation;
@@ -405,6 +410,7 @@ export class CoordinatorPythonEngine implements PythonEngine {
                 target: cfg.forkId,
                 maxRows: opts?.maxRows,
                 exprOnly: opts?.exprOnly,
+                countOps: opts?.countOps,
               },
               timeoutMs,
             );

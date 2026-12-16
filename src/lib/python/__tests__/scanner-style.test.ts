@@ -118,4 +118,14 @@ describe("applyPythonStyle & formatPython (Review Focus #1)", () => {
     expect(formatted).toContain(`# harga="a+b"`);
     expect(formatted).toContain(`f"Rp {total:,.0f}"`);
   });
+
+  it("formatPython preserves spaces after closing brackets, kwarg unary minus, and annotated defaults", () => {
+    expect(formatPython("(a)and(b)")).toBe("(a) and (b)");
+    expect(formatPython("len(x)in y")).toBe("len(x) in y");
+    expect(formatPython("[1]if c else[2]")).toBe("[1] if c else [2]");
+    expect(formatPython("f(a=-1, b=+2)")).toBe("f(a=-1, b=+2)");
+    expect(formatPython("def f(a: int = 10, b=20) -> int:\n    return a + b\n")).toBe(
+      "def f(a: int = 10, b=20) -> int:\n    return a + b\n",
+    );
+  });
 });

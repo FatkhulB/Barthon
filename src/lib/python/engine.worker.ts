@@ -9,7 +9,15 @@ interface PyodideInstance {
 type WorkerMessage =
   | { id: number; type: "init"; harnessCode: string }
   | { id: number; type: "reset"; setupCode: string; mutationCode?: string; requiresPandas?: boolean }
-  | { id: number; type: "run"; code: string; target?: string; maxRows?: number; exprOnly?: boolean }
+  | {
+      id: number;
+      type: "run";
+      code: string;
+      target?: string;
+      maxRows?: number;
+      exprOnly?: boolean;
+      countOps?: boolean;
+    }
   | { id: number; type: "analyze"; code: string }
   | {
       id: number;
@@ -18,6 +26,8 @@ type WorkerMessage =
       source?: string;
       mutationCode?: string;
       replayWrites?: string[];
+      baseSetupCode?: string;
+      baseMutationCode?: string;
       requiresPandas?: boolean;
     }
   | { id: number; type: "drop_fork"; forkId: string }
@@ -106,6 +116,7 @@ async function handleRequest(msg: WorkerMessage): Promise<unknown> {
         msg.target ?? "active",
         msg.maxRows ?? 1000,
         Boolean(msg.exprOnly),
+        msg.countOps ?? true,
       );
       return JSON.parse(raw);
     }
@@ -114,7 +125,11 @@ async function handleRequest(msg: WorkerMessage): Promise<unknown> {
       return JSON.parse(raw);
     }
     case "create_fork": {
-      if (msg.requiresPandas || codeNeedsScientificStack(msg.mutationCode ?? "")) {
+      if (
+        msg.requiresPandas ||
+        codeNeedsScientificStack(msg.mutationCode ?? "") ||
+        codeNeedsScientificStack(msg.baseSetupCode ?? "")
+      ) {
         await ensureScientificStack(pyodide);
       }
       callPy(
@@ -124,6 +139,8 @@ async function handleRequest(msg: WorkerMessage): Promise<unknown> {
         msg.source ?? "active",
         msg.mutationCode ?? "",
         msg.replayWrites ?? [],
+        msg.baseSetupCode ?? "",
+        msg.baseMutationCode ?? "",
       );
       return undefined;
     }

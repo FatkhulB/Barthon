@@ -169,6 +169,36 @@ df_aktif["omzet"] = df_aktif["qty"] * df_aktif["harga"]
       expect(check.valueJson).toBe("3");
     }
   }, 30_000);
+
+  it("clears per-frame fingerprint state on return so repeated loop calls do not inherit stale id(frame)", async () => {
+    await engine.reset(WARUNG_DATASET);
+    const xray = await buildExecutionXRay(
+      engine,
+      `
+def double(x):
+    y = x * 2
+    return y
+
+for n in [1, 1]:
+    double(n)
+`,
+    );
+
+    expect(xray.ok).toBe(true);
+    if (!xray.ok) return;
+
+    const callSteps = xray.steps.filter((s) => s.event === "call" && s.scopeName === "double");
+    expect(callSteps).toHaveLength(2);
+    expect(callSteps[0].changedKeys).toContain("x");
+    expect(callSteps[1].changedKeys).toContain("x");
+
+    const returnLineSteps = xray.steps.filter(
+      (s) => s.event === "line" && s.scopeName === "double" && s.codeLine.includes("return y"),
+    );
+    expect(returnLineSteps).toHaveLength(2);
+    expect(returnLineSteps[0].changedKeys).toContain("y");
+    expect(returnLineSteps[1].changedKeys).toContain("y");
+  });
 });
 
 describe("extractLineage (AST def-use & DataFrame column lineage)", () => {

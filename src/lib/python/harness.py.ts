@@ -1089,7 +1089,10 @@ def barthon_trace_xray(code: str, max_steps: int = 200, target: str = "active") 
             prev_fps_by_scope[frame_key] = initial_module_fps if scope_name == "module" else {}
         prev_fps = prev_fps_by_scope[frame_key]
         changed = [k for k, v in cur_fps.items() if prev_fps.get(k) != v]
-        prev_fps_by_scope[frame_key] = cur_fps
+        if event == "return":
+            prev_fps_by_scope.pop(frame_key, None)
+        else:
+            prev_fps_by_scope[frame_key] = cur_fps
 
         cur_out = stdout_buf.getvalue()
         stdout_delta = cur_out[prev_stdout_len:]

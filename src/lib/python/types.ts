@@ -330,3 +330,111 @@ export interface PythonEngine {
   fork(mutation?: SeedMutation): Promise<PythonEngine>;
   dispose(): Promise<void>;
 }
+
+export type CheckTarget =
+  | { kind: "variable"; name: string }
+  | { kind: "callable"; name: string; testCalls: unknown[][] }
+  | { kind: "stdout" }
+  | { kind: "dataframe"; name?: string }
+  | { kind: "return" };
+
+export interface PythonStateCheck {
+  expr: string;
+  expect?: unknown;
+  orderMatters?: boolean;
+}
+
+export type CodeShapeBooleanKey = {
+  [K in keyof CodeShape]: CodeShape[K] extends boolean ? K : never;
+}[keyof CodeShape];
+
+export type PythonConstruct =
+  | CodeShapeBooleanKey
+  | `call:${string}`
+  | `import:${string}`
+  | `fn:${string}`;
+
+export interface ComplexityBudget {
+  forbidIterrows?: boolean;
+  maxRatioVsRef?: number;
+  maxOpCount?: number;
+  scalingSizes?: number[];
+  maxGrowthRatio?: number;
+  scalingSetupTemplate?: string;
+  scalingCallTemplate?: string;
+}
+
+export interface GradingSpec {
+  referenceCode: string;
+  checkTarget: CheckTarget;
+  expectedOrderMatters: boolean;
+  requiredConstructs: PythonConstruct[];
+  forbiddenConstructs: PythonConstruct[];
+  hiddenSeeds: SeedKind[];
+  stateChecks?: PythonStateCheck[];
+  mustPreserveInputs?: boolean;
+  allowRangeLen?: boolean;
+  complexityBudget?: ComplexityBudget;
+  invarianceSeeds?: SeedKind[];
+  targetAttempts?: number;
+}
+
+export type DiagnosticSeverity = "error" | "warn" | "info";
+
+export interface Diagnostic {
+  code: string;
+  severity: DiagnosticSeverity;
+  params: Record<string, string | number | boolean>;
+}
+
+export type GradeDimensionId = "D1" | "D2" | "D3" | "D4" | "D5";
+
+export interface DimensionResult {
+  passed: boolean;
+  diagnostics: Diagnostic[];
+}
+
+export interface GradeAttemptInput {
+  hintStage: 0 | 1 | 2 | 3;
+  durationMs: number;
+  attempts: number;
+}
+
+export interface GradeContext {
+  engine: PythonEngine;
+  dataset: DatasetSpec;
+  seed: string;
+  attempt: GradeAttemptInput;
+}
+
+export interface GradeReport {
+  stars: 0 | 1 | 2 | 3;
+  dims: Record<GradeDimensionId, DimensionResult>;
+  diagnostics: Diagnostic[];
+  efficiencyScore: number;
+}
+
+export type HintStage = 1 | 2 | 3;
+
+export interface SocraticHintInput {
+  spec: GradingSpec;
+  code: string;
+  report?: GradeReport;
+  stage: HintStage;
+}
+
+export interface SocraticHintOutput {
+  stage: HintStage;
+  hintCode: string;
+  params: Record<string, string>;
+}
+
+export interface AntiSpoilerContext {
+  engine: PythonEngine;
+  dataset: DatasetSpec;
+  seed: string;
+}
+
+export interface AntiSpoilerResult {
+  leaked: boolean;
+}

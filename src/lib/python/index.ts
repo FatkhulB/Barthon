@@ -25,3 +25,51 @@ export {
   socraticHint,
   validateAntiSpoiler,
 } from "./sensei";
+export {
+  buildAnalyticsPython,
+  runAnalytics,
+  type AnalyticsAggFn,
+  type AnalyticsConfig,
+  type AnalyticsFilterOp,
+  type AnalyticsFilterSpec,
+  type AnalyticsRunResult,
+  type AnalyticsShowAs,
+  type AnalyticsValueSpec,
+} from "./analytics-lab";
+export {
+  buildEtlPython,
+  runEtlPipeline,
+  simulateMonth2Refresh,
+  type EtlBuildResult,
+  type EtlCastDtype,
+  type EtlFilterOp,
+  type EtlRunOptions,
+  type EtlRunResult,
+  type EtlStep,
+  type EtlStepFunction,
+  type EtlStepKind,
+} from "./etl-lab";
+export {
+  buildSensitivityGrid,
+  runComplexityComparison,
+  runHeapLab,
+  runStepDebugger,
+  type ComplexityComparisonResult,
+  type HeapLabResult,
+  type SensitivityGridCell,
+  type SensitivityGridConfig,
+  type SensitivityGridResult,
+  type StepDebuggerResult,
+} from "./engine-lab";
+export {
+  exportJupyterNotebook,
+  exportPythonScript,
+  importPythonOrNotebook,
+  MAX_NOTEBOOK_BYTES,
+  MAX_NOTEBOOK_CELLS,
+  type ImportNotebookErrorCode,
+  type ImportNotebookResult,
+  type NotebookCell,
+  type NotebookCellKind,
+  type NotebookProject,
+} from "./notebook-bundle";

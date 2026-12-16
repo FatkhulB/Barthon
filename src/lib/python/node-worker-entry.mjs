@@ -113,7 +113,24 @@ async function handleRequest(msg) {
       if (codeNeedsScientificStack(msg.code)) {
         await ensureScientificStack(pyodide);
       }
-      const raw = callPy(pyodide, "barthon_trace_xray", msg.code, msg.maxSteps ?? 200);
+      const raw = callPy(
+        pyodide,
+        "barthon_trace_xray",
+        msg.code,
+        msg.maxSteps ?? 200,
+        msg.target ?? "active",
+      );
+      return JSON.parse(raw);
+    }
+    case "extract_lineage": {
+      const raw = callPy(pyodide, "barthon_extract_lineage", msg.code, msg.datasetMetaJson);
+      return JSON.parse(raw);
+    }
+    case "capture_heap": {
+      if (codeNeedsScientificStack(msg.code)) {
+        await ensureScientificStack(pyodide);
+      }
+      const raw = callPy(pyodide, "barthon_capture_heap", msg.code, msg.target ?? "active");
       return JSON.parse(raw);
     }
     case "benchmark": {

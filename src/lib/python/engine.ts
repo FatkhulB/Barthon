@@ -7,6 +7,8 @@ import {
   type BenchmarkResult,
   type CodeShape,
   type DatasetSpec,
+  type HeapGraphSnapshot,
+  type LineageGraph,
   type PythonEngine,
   type RunErr,
   type RunOptions,
@@ -274,6 +276,14 @@ export class CoordinatorPythonEngine implements PythonEngine {
   }
 
   traceXRay(code: string, opts?: { maxSteps?: number }): Promise<XRayResult> {
+    return this.traceXRayTarget(code, "active", opts);
+  }
+
+  private traceXRayTarget(
+    code: string,
+    target: string,
+    opts?: { maxSteps?: number },
+  ): Promise<XRayResult> {
     if (this.disposed) {
       return Promise.resolve({
         ok: false,
@@ -288,7 +298,60 @@ export class CoordinatorPythonEngine implements PythonEngine {
         await this.replayStateOnWorker();
       }
       const res = await this.transport.call<XRayResult>(
-        { type: "trace_xray", code, maxSteps: opts?.maxSteps },
+        { type: "trace_xray", code, maxSteps: opts?.maxSteps, target },
+        DEFAULT_TIMEOUT_MS,
+      );
+      if (res.timedOut) {
+        await this.rebootAfterTimeout();
+        return {
+          ok: false,
+          error: { code: "TIMEOUT", type: "TimeoutError", message: "EXECUTION_TIMEOUT" },
+        };
+      }
+      return res.value;
+    });
+  }
+
+  extractAstLineage(code: string, datasetMetaJson: string): Promise<LineageGraph> {
+    if (this.disposed) {
+      return Promise.resolve({ links: [], totalCount: 0, overflowCount: 0, parseFailed: true });
+    }
+    return this.serialize(async () => {
+      if (!this.booted) {
+        await this.replayStateOnWorker();
+      }
+      const res = await this.transport.call<LineageGraph>(
+        { type: "extract_lineage", code, datasetMetaJson },
+        DEFAULT_TIMEOUT_MS,
+      );
+      if (res.timedOut) {
+        await this.rebootAfterTimeout();
+        return { links: [], totalCount: 0, overflowCount: 0, parseFailed: true };
+      }
+      return res.value;
+    });
+  }
+
+  captureHeap(code: string): Promise<HeapGraphSnapshot> {
+    return this.captureHeapTarget(code, "active");
+  }
+
+  private captureHeapTarget(code: string, target: string): Promise<HeapGraphSnapshot> {
+    if (this.disposed) {
+      return Promise.resolve({
+        ok: false,
+        error: { code: "RUNTIME", type: "EngineDisposedError", message: "ENGINE_DISPOSED" },
+      });
+    }
+    const lengthErr = validateScriptLength(code);
+    if (lengthErr) return Promise.resolve({ ok: false, error: lengthErr.error });
+
+    return this.serialize(async () => {
+      if (!this.booted) {
+        await this.replayStateOnWorker();
+      }
+      const res = await this.transport.call<HeapGraphSnapshot>(
+        { type: "capture_heap", code, target },
         DEFAULT_TIMEOUT_MS,
       );
       if (res.timedOut) {
@@ -462,7 +525,66 @@ export class CoordinatorPythonEngine implements PythonEngine {
       },
 
       analyze: (code) => this.analyze(code),
-      traceXRay: (code, opts) => this.traceXRay(code, opts),
+      traceXRay: (code, opts) => {
+        if (forkDisposed || this.disposed) {
+          return Promise.resolve({
+            ok: false,
+            error: { code: "RUNTIME", type: "EngineDisposedError", message: "ENGINE_DISPOSED" },
+          });
+        }
+        return this.serialize(async () => {
+          if (forkDisposed || this.disposed) {
+            return {
+              ok: false,
+              error: { code: "RUNTIME", type: "EngineDisposedError", message: "ENGINE_DISPOSED" },
+            };
+          }
+          await ensureForkBuilt();
+          const res = await this.transport.call<XRayResult>(
+            { type: "trace_xray", code, maxSteps: opts?.maxSteps, target: cfg.forkId },
+            DEFAULT_TIMEOUT_MS,
+          );
+          if (res.timedOut) {
+            await this.rebootAfterTimeout();
+            return {
+              ok: false,
+              error: { code: "TIMEOUT", type: "TimeoutError", message: "EXECUTION_TIMEOUT" },
+            };
+          }
+          return res.value;
+        });
+      },
+      extractAstLineage: (code, datasetMetaJson) =>
+        this.extractAstLineage(code, datasetMetaJson),
+      captureHeap: (code) => {
+        if (forkDisposed || this.disposed) {
+          return Promise.resolve({
+            ok: false,
+            error: { code: "RUNTIME", type: "EngineDisposedError", message: "ENGINE_DISPOSED" },
+          });
+        }
+        return this.serialize(async () => {
+          if (forkDisposed || this.disposed) {
+            return {
+              ok: false,
+              error: { code: "RUNTIME", type: "EngineDisposedError", message: "ENGINE_DISPOSED" },
+            };
+          }
+          await ensureForkBuilt();
+          const res = await this.transport.call<HeapGraphSnapshot>(
+            { type: "capture_heap", code, target: cfg.forkId },
+            DEFAULT_TIMEOUT_MS,
+          );
+          if (res.timedOut) {
+            await this.rebootAfterTimeout();
+            return {
+              ok: false,
+              error: { code: "TIMEOUT", type: "TimeoutError", message: "EXECUTION_TIMEOUT" },
+            };
+          }
+          return res.value;
+        });
+      },
       benchmark: (setup, slowCode, fastCode, sizes) =>
         this.benchmark(setup, slowCode, fastCode, sizes),
 
@@ -557,6 +679,9 @@ export async function getBrowserEngine(): Promise<PythonEngine> {
     reset: (dataset, mutation) => engine.reset(dataset, mutation),
     analyze: (code) => engine.analyze(code),
     traceXRay: (code, opts) => engine.traceXRay(code, opts),
+    extractAstLineage: (code, datasetMetaJson) =>
+      engine.extractAstLineage(code, datasetMetaJson),
+    captureHeap: (code) => engine.captureHeap(code),
     benchmark: (setup, slowCode, fastCode, sizes) =>
       engine.benchmark(setup, slowCode, fastCode, sizes),
     fork: (mutation) => engine.fork(mutation),

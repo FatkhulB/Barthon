@@ -8,3 +8,13 @@ export {
   createNodeEngine,
   getBrowserEngine,
 } from "./engine";
+export { buildExecutionXRay, type XRayOptions } from "./xray";
+export {
+  MAX_LINEAGE_SLOTS,
+  extractLineage,
+  extractLineageGraph,
+  lineageOverflow,
+} from "./lineage";
+export { captureHeapGraph } from "./heap-graph";
+export { cycleF4 } from "./f4-cycler";
+export { previewStructureState } from "./structure-preview";

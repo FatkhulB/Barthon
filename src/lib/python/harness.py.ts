@@ -979,7 +979,62 @@ def barthon_run(code: str, target: str = "active", max_rows: int = 1000, expr_on
     return json.dumps(result, allow_nan=False)
 
 
-def barthon_trace_xray(code: str, max_steps: int = 200) -> str:
+def _serialize_dataframe_xray(df, max_rows: int = 10, max_cols: int = 8):
+    total_rows = int(len(df))
+    all_cols = df.columns.tolist()
+    col_truncated = len(all_cols) > max_cols
+    row_truncated = total_rows > max_rows
+    head = df.iloc[:max_rows, :max_cols] if col_truncated else df.iloc[:max_rows]
+    columns = [str(c) for c in head.columns.tolist()]
+    dtypes = {str(c): str(dt) for c, dt in zip(head.columns.tolist(), head.dtypes.tolist())}
+    rows = []
+    for rec in head.to_dict(orient="records"):
+        rows.append({str(k): _to_json_safe(v) for k, v in rec.items()})
+    return {
+        "columns": columns,
+        "dtypes": dtypes,
+        "rows": rows,
+        "totalRows": total_rows,
+        "truncated": bool(row_truncated or col_truncated),
+    }
+
+
+def _value_fingerprint(val) -> str:
+    if _is_dataframe(val):
+        cols = [str(c) for c in val.columns.tolist()]
+        return f"__df__:{val.shape}:{cols}:{_safe_repr(val.head(3), 80)}:{_safe_repr(val.tail(2), 80)}"
+    return _safe_repr(val)
+
+
+def _xray_fingerprints(local_dict: dict) -> dict:
+    out = {}
+    for name, val in local_dict.items():
+        if name.startswith("_") or name == "__builtins__" or isinstance(val, types.ModuleType):
+            continue
+        out[str(name)] = _value_fingerprint(val)
+    return out
+
+
+def _xray_explanation_key(event: str, changed: list, has_df: bool, stdout_delta: str) -> str:
+    if event in ("call", "return", "exception"):
+        return f"xray.{event}"
+    if has_df:
+        return "xray.dataframe_transform"
+    if changed:
+        return "xray.assign"
+    if stdout_delta:
+        return "xray.stdout"
+    return "xray.line"
+
+
+def barthon_trace_xray(code: str, max_steps: int = 200, target: str = "active") -> str:
+    target_ns = _active_ns if target == "active" else _forks.get(target)
+    if target_ns is None:
+        return json.dumps({
+            "ok": False,
+            "error": {"code": "RUNTIME", "type": "KeyError", "message": f"FORK_NOT_FOUND:{target}"},
+        }, allow_nan=False)
+
     analysis = _analyze_ast(code)
     if not analysis["allowed"]:
         return json.dumps({
@@ -1003,11 +1058,11 @@ def barthon_trace_xray(code: str, max_steps: int = 200) -> str:
 
     cap = max(1, min(int(max_steps), _MAX_TRACE_STEPS))
     lines = code.splitlines()
-    ns = _clone_ns(_active_ns)
+    ns = _clone_ns(target_ns)
     stdout_buf = io.StringIO()
     steps = []
-    initial_module_reprs = {item["name"]: item["repr"] for item in _summarize_locals(ns)}
-    prev_reprs_by_scope = {}
+    initial_module_fps = _xray_fingerprints(ns)
+    prev_fps_by_scope = {}
     prev_stdout_len = 0
     truncated = False
 
@@ -1028,17 +1083,26 @@ def barthon_trace_xray(code: str, max_steps: int = 200) -> str:
             scope_name = "module"
         local_dict = ns if frame.f_locals is ns else frame.f_locals
         cur_locals = _summarize_locals(local_dict)
-        cur_reprs = {item["name"]: item["repr"] for item in cur_locals}
+        cur_fps = _xray_fingerprints(local_dict)
         frame_key = id(frame)
-        if frame_key not in prev_reprs_by_scope:
-            prev_reprs_by_scope[frame_key] = initial_module_reprs if scope_name == "module" else {}
-        prev_reprs = prev_reprs_by_scope[frame_key]
-        changed = [k for k, v in cur_reprs.items() if prev_reprs.get(k) != v]
-        prev_reprs_by_scope[frame_key] = cur_reprs
+        if frame_key not in prev_fps_by_scope:
+            prev_fps_by_scope[frame_key] = initial_module_fps if scope_name == "module" else {}
+        prev_fps = prev_fps_by_scope[frame_key]
+        changed = [k for k, v in cur_fps.items() if prev_fps.get(k) != v]
+        prev_fps_by_scope[frame_key] = cur_fps
 
         cur_out = stdout_buf.getvalue()
         stdout_delta = cur_out[prev_stdout_len:]
         prev_stdout_len = len(cur_out)
+
+        df_preview = None
+        for name in changed:
+            val = local_dict.get(name)
+            if _is_dataframe(val):
+                df_preview = _serialize_dataframe_xray(val, 10, 8)
+                break
+        if df_preview is None and event == "return" and _is_dataframe(arg):
+            df_preview = _serialize_dataframe_xray(arg, 10, 8)
 
         step = {
             "stepIndex": len(steps),
@@ -1049,13 +1113,10 @@ def barthon_trace_xray(code: str, max_steps: int = 200) -> str:
             "locals": cur_locals,
             "changedKeys": changed,
             "stdoutDelta": stdout_delta,
-            "explanationKey": f"xray.{event}",
+            "explanationKey": _xray_explanation_key(event, changed, df_preview is not None, stdout_delta),
         }
-        for name in changed:
-            val = local_dict.get(name)
-            if _is_dataframe(val):
-                step["dataframePreview"] = _serialize_dataframe(val, 10)
-                break
+        if df_preview is not None:
+            step["dataframePreview"] = df_preview
         steps.append(step)
         return tracer
 
@@ -1079,9 +1140,511 @@ def barthon_trace_xray(code: str, max_steps: int = 200) -> str:
             "error": {"code": "RUNTIME", "type": type(exc).__name__, "message": str(exc), "lineno": lineno, "colOffset": col_offset},
         }, allow_nan=False)
     finally:
-        sys.settrace(prev_trace)
+        sys.settrace(None if prev_trace is None else prev_trace)
 
-    return json.dumps({"ok": True, "steps": steps, "truncated": truncated}, allow_nan=False)
+    out = {"ok": True, "steps": steps, "truncated": truncated}
+    if truncated:
+        out["limitReason"] = "STEP_LIMIT"
+        if steps:
+            steps[-1]["explanationKey"] = "xray.step_limit"
+    return json.dumps(out, allow_nan=False)
+
+
+_DF_METHODS = frozenset({
+    "groupby", "merge", "sort_values", "sort_index", "assign", "copy", "loc", "iloc",
+    "head", "tail", "sum", "mean", "min", "max", "count", "nunique", "size",
+    "fillna", "isna", "notna", "dropna", "drop", "rename", "reset_index", "set_index",
+    "pivot_table", "melt", "explode", "apply", "map", "astype", "str", "dt",
+    "rolling", "shift", "cumsum", "rank", "filter", "query", "value_counts",
+    "columns", "index", "shape", "dtypes", "values", "iterrows", "to_dict",
+})
+
+
+def _extract_str_list(node):
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return [node.value]
+    if isinstance(node, (ast.List, ast.Tuple)):
+        out = []
+        for elt in node.elts:
+            if isinstance(elt, ast.Constant) and isinstance(elt.value, str):
+                out.append(elt.value)
+        return out
+    return []
+
+
+def _root_df_name(node):
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Subscript):
+        return _root_df_name(node.value)
+    if isinstance(node, ast.Attribute):
+        return _root_df_name(node.value)
+    if isinstance(node, ast.Call):
+        return _root_df_name(node.func)
+    return None
+
+
+def _collect_lineage_sources(expr_node, known_tables: dict, known_vars: dict, df_vars: set):
+    col_sources = []
+    var_sources = []
+    tables_with_cols = set()
+
+    def add_col(df_name: str, col: str):
+        key = (df_name, col)
+        if key not in col_sources:
+            col_sources.append(key)
+        tables_with_cols.add(df_name)
+
+    def add_var(name: str):
+        if name not in var_sources:
+            var_sources.append(name)
+
+    for node in ast.walk(expr_node):
+        if isinstance(node, ast.Subscript):
+            base_name = _root_df_name(node.value)
+            if base_name and (base_name in known_tables or base_name in df_vars):
+                sl = node.slice
+                if isinstance(node.value, ast.Attribute) and node.value.attr in ("loc", "iloc"):
+                    if isinstance(sl, ast.Tuple) and len(sl.elts) >= 2:
+                        for col in _extract_str_list(sl.elts[1]):
+                            add_col(base_name, col)
+                else:
+                    for col in _extract_str_list(sl):
+                        add_col(base_name, col)
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            base_name = _root_df_name(node.func.value)
+            method = node.func.attr
+            if base_name and (base_name in known_tables or base_name in df_vars):
+                if method in ("groupby", "sort_values", "drop_duplicates", "set_index"):
+                    if node.args:
+                        for col in _extract_str_list(node.args[0]):
+                            add_col(base_name, col)
+                    for kw in node.keywords:
+                        if kw.arg in ("by", "subset", "keys"):
+                            for col in _extract_str_list(kw.value):
+                                add_col(base_name, col)
+                elif method == "merge":
+                    for kw in node.keywords:
+                        if kw.arg in ("on", "left_on"):
+                            for col in _extract_str_list(kw.value):
+                                add_col(base_name, col)
+                        elif kw.arg == "right_on" and node.args:
+                            right_name = _root_df_name(node.args[0])
+                            if right_name:
+                                for col in _extract_str_list(kw.value):
+                                    add_col(right_name, col)
+        elif isinstance(node, ast.Attribute):
+            if isinstance(node.value, ast.Name):
+                base_name = node.value.id
+                if (base_name in known_tables or base_name in df_vars) and node.attr not in _DF_METHODS:
+                    cols_for_table = known_tables.get(base_name)
+                    if cols_for_table is None or node.attr in cols_for_table:
+                        add_col(base_name, node.attr)
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+            if node.id in known_vars or node.id in known_tables or node.id in df_vars:
+                add_var(node.id)
+
+    return col_sources, var_sources, tables_with_cols
+
+
+def barthon_extract_lineage(code: str, dataset_meta_json: str = "{}") -> str:
+    try:
+        meta = json.loads(dataset_meta_json) if dataset_meta_json else {}
+    except Exception:
+        meta = {}
+
+    known_tables = {}
+    for tbl in meta.get("tables", []):
+        tname = tbl.get("name")
+        if tname:
+            known_tables[str(tname)] = set(str(c.get("name")) for c in tbl.get("columns", []) if c.get("name"))
+
+    dataset_vars = set()
+    for var in meta.get("variables", []):
+        vname = var.get("name")
+        if vname:
+            dataset_vars.add(str(vname))
+
+    try:
+        tree = ast.parse(code, "<barthon_user>", "exec")
+    except SyntaxError:
+        return json.dumps({"links": [], "totalCount": 0, "overflowCount": 0, "parseFailed": True}, allow_nan=False)
+
+    known_vars = {v: 0 for v in dataset_vars}
+    for t in known_tables:
+        known_vars.setdefault(t, 0)
+    df_vars = set(known_tables.keys())
+
+    raw_links = []
+    seen = set()
+
+    def emit(from_source: str, from_line: int, from_kind: str, to_line: int, to_target: str, column=None):
+        key = (from_source, to_line, to_target)
+        if key in seen:
+            return
+        seen.add(key)
+        entry = {
+            "fromSource": from_source,
+            "fromLine": from_line,
+            "fromKind": from_kind,
+            "toLine": to_line,
+            "toTarget": to_target,
+        }
+        if column is not None:
+            entry["column"] = column
+        raw_links.append(entry)
+
+    def resolve_source_meta(src_name: str, is_col: bool, base_name: str = ""):
+        if is_col:
+            if base_name in known_tables and known_vars.get(base_name, 0) == 0:
+                return 0, "dataset_column"
+            return known_vars.get(base_name, 0), "dataframe_column"
+        if src_name in dataset_vars and known_vars.get(src_name, 0) == 0:
+            return 0, "dataset_var"
+        if src_name in known_tables and known_vars.get(src_name, 0) == 0:
+            return 0, "dataset_var"
+        return known_vars.get(src_name, 0), "variable"
+
+    def process_stmt_list(stmts):
+        for stmt in stmts:
+            if isinstance(stmt, ast.Assign):
+                col_sources, var_sources, tables_with_cols = _collect_lineage_sources(
+                    stmt.value, known_tables, known_vars, df_vars
+                )
+                target_labels = []
+                assigned_names = []
+                for t in stmt.targets:
+                    if isinstance(t, ast.Subscript):
+                        bname = _root_df_name(t.value)
+                        cols = _extract_str_list(t.slice)
+                        if bname and cols:
+                            for c in cols:
+                                target_labels.append(f"{bname}.{c}")
+                                df_vars.add(bname)
+                                known_tables.setdefault(bname, set()).add(c)
+                    else:
+                        names = []
+                        _collect_assigned_names(t, names)
+                        for nm in names:
+                            assigned_names.append(nm)
+                            target_labels.append(nm)
+
+                for tlabel in target_labels:
+                    for df_name, col in col_sources:
+                        fline, fkind = resolve_source_meta(f"{df_name}.{col}", True, df_name)
+                        emit(f"{df_name}.{col}", fline, fkind, stmt.lineno, tlabel, col)
+                    for vname in var_sources:
+                        if vname in tables_with_cols:
+                            continue
+                        fline, fkind = resolve_source_meta(vname, False)
+                        emit(vname, fline, fkind, stmt.lineno, tlabel)
+
+                is_df_rhs = bool(col_sources) or any(v in df_vars or v in known_tables for v in var_sources)
+                for nm in assigned_names:
+                    known_vars[nm] = stmt.lineno
+                    if is_df_rhs:
+                        df_vars.add(nm)
+                        inherited_cols = set()
+                        for v in var_sources:
+                            inherited_cols.update(known_tables.get(v, set()))
+                        for df_name, _ in col_sources:
+                            inherited_cols.update(known_tables.get(df_name, set()))
+                        if inherited_cols:
+                            known_tables.setdefault(nm, set()).update(inherited_cols)
+
+            elif isinstance(stmt, ast.AugAssign):
+                col_sources, var_sources, tables_with_cols = _collect_lineage_sources(
+                    stmt.value, known_tables, known_vars, df_vars
+                )
+                names = []
+                _collect_assigned_names(stmt.target, names)
+                for nm in names:
+                    for df_name, col in col_sources:
+                        fline, fkind = resolve_source_meta(f"{df_name}.{col}", True, df_name)
+                        emit(f"{df_name}.{col}", fline, fkind, stmt.lineno, nm, col)
+                    for vname in var_sources:
+                        if vname in tables_with_cols:
+                            continue
+                        fline, fkind = resolve_source_meta(vname, False)
+                        emit(vname, fline, fkind, stmt.lineno, nm)
+                    known_vars.setdefault(nm, stmt.lineno)
+
+            elif isinstance(stmt, ast.AnnAssign) and stmt.value is not None:
+                col_sources, var_sources, tables_with_cols = _collect_lineage_sources(
+                    stmt.value, known_tables, known_vars, df_vars
+                )
+                names = []
+                _collect_assigned_names(stmt.target, names)
+                for nm in names:
+                    for df_name, col in col_sources:
+                        fline, fkind = resolve_source_meta(f"{df_name}.{col}", True, df_name)
+                        emit(f"{df_name}.{col}", fline, fkind, stmt.lineno, nm, col)
+                    for vname in var_sources:
+                        if vname in tables_with_cols:
+                            continue
+                        fline, fkind = resolve_source_meta(vname, False)
+                        emit(vname, fline, fkind, stmt.lineno, nm)
+                    known_vars[nm] = stmt.lineno
+
+            elif isinstance(stmt, (ast.For, ast.AsyncFor)):
+                col_sources, var_sources, tables_with_cols = _collect_lineage_sources(
+                    stmt.iter, known_tables, known_vars, df_vars
+                )
+                names = []
+                _collect_assigned_names(stmt.target, names)
+                for nm in names:
+                    for df_name, col in col_sources:
+                        fline, fkind = resolve_source_meta(f"{df_name}.{col}", True, df_name)
+                        emit(f"{df_name}.{col}", fline, fkind, stmt.lineno, nm, col)
+                    for vname in var_sources:
+                        if vname in tables_with_cols:
+                            continue
+                        fline, fkind = resolve_source_meta(vname, False)
+                        emit(vname, fline, fkind, stmt.lineno, nm)
+                    known_vars[nm] = stmt.lineno
+                process_stmt_list(stmt.body)
+                process_stmt_list(stmt.orelse)
+
+            elif isinstance(stmt, (ast.If, ast.While)):
+                process_stmt_list(stmt.body)
+                process_stmt_list(stmt.orelse)
+
+            elif isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                known_vars[stmt.name] = stmt.lineno
+                all_args = list(stmt.args.posonlyargs) + list(stmt.args.args) + list(stmt.args.kwonlyargs)
+                for a in all_args:
+                    known_vars[a.arg] = stmt.lineno
+                process_stmt_list(stmt.body)
+
+            elif isinstance(stmt, ast.Try) or (hasattr(ast, "TryStar") and isinstance(stmt, ast.TryStar)):
+                process_stmt_list(stmt.body)
+                for h in stmt.handlers:
+                    process_stmt_list(h.body)
+                process_stmt_list(stmt.orelse)
+                process_stmt_list(stmt.finalbody)
+
+    process_stmt_list(tree.body)
+
+    total_count = len(raw_links)
+    active = []
+    for idx, item in enumerate(raw_links[:6]):
+        link = dict(item)
+        link["slot"] = idx + 1
+        active.append(link)
+
+    return json.dumps({
+        "links": active,
+        "totalCount": total_count,
+        "overflowCount": max(0, total_count - 6),
+        "parseFailed": False,
+    }, allow_nan=False)
+
+
+_IMMUTABLE_TYPES = (
+    int, float, bool, str, bytes, tuple, frozenset, type(None), complex, range, slice,
+)
+
+
+def _is_mutable_object(obj) -> bool:
+    if isinstance(obj, _IMMUTABLE_TYPES):
+        return False
+    return True
+
+
+def barthon_capture_heap(code: str, target: str = "active") -> str:
+    target_ns = _active_ns if target == "active" else _forks.get(target)
+    if target_ns is None:
+        return json.dumps({
+            "ok": False,
+            "error": {"code": "RUNTIME", "type": "KeyError", "message": f"FORK_NOT_FOUND:{target}"},
+        }, allow_nan=False)
+
+    analysis = _analyze_ast(code)
+    if not analysis["allowed"]:
+        return json.dumps({
+            "ok": False,
+            "error": {"code": "BLOCKED", "type": "BlockedPrimitiveError", "message": analysis.get("reason", "BLOCKED")},
+        }, allow_nan=False)
+
+    try:
+        compiled = compile(code, "<barthon_user>", "exec")
+    except SyntaxError as exc:
+        return json.dumps({
+            "ok": False,
+            "error": {
+                "code": "SYNTAX",
+                "type": type(exc).__name__,
+                "message": exc.msg or str(exc),
+                "lineno": exc.lineno,
+                "colOffset": exc.offset,
+            },
+        }, allow_nan=False)
+
+    ns = _clone_ns(target_ns)
+    captured_fn_frames = []
+    op_count = 0
+
+    def _is_inspectable_binding(name: str, val) -> bool:
+        if name.startswith("_") or name == "__builtins__":
+            return False
+        if isinstance(val, (types.ModuleType, types.FunctionType, type)):
+            return False
+        return True
+
+    def tracer(frame, event, arg):
+        nonlocal op_count
+        if frame.f_code.co_filename != "<barthon_user>":
+            return None
+        if event == "line":
+            op_count += 1
+            if op_count > _MAX_LOOP_STEPS:
+                raise _TraceLimitReached()
+        elif event == "return" and frame.f_code.co_name != "<module>":
+            bindings = []
+            for k, v in frame.f_locals.items():
+                if _is_inspectable_binding(str(k), v):
+                    bindings.append((str(k), v))
+            captured_fn_frames.append({
+                "frameId": f"frame:{frame.f_code.co_name}:{id(frame)}",
+                "scopeName": frame.f_code.co_name,
+                "line": frame.f_lineno,
+                "rawBindings": bindings,
+            })
+        return tracer
+
+    prev_trace = sys.gettrace()
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            sys.settrace(tracer)
+            exec(compiled, ns)
+    except _TraceLimitReached:
+        return json.dumps({
+            "ok": False,
+            "error": {"code": "TIMEOUT", "type": "StepLimitError", "message": f"STEP_LIMIT:{_MAX_LOOP_STEPS}"},
+        }, allow_nan=False)
+    except BarthonBlockedError as exc:
+        lineno, col_offset = _extract_user_error_location(exc)
+        return json.dumps({
+            "ok": False,
+            "error": {"code": "BLOCKED", "type": type(exc).__name__, "message": str(exc), "lineno": lineno, "colOffset": col_offset},
+        }, allow_nan=False)
+    except Exception as exc:
+        lineno, col_offset = _extract_user_error_location(exc)
+        return json.dumps({
+            "ok": False,
+            "error": {"code": "RUNTIME", "type": type(exc).__name__, "message": str(exc), "lineno": lineno, "colOffset": col_offset},
+        }, allow_nan=False)
+    finally:
+        sys.settrace(None if prev_trace is None else prev_trace)
+
+    objects_by_id = {}
+    aliased_paths = {}
+    direct_bindings = {}
+
+    def walk_obj(obj, path: str, is_direct: bool, depth: int, stack_ids: set):
+        oid = str(id(obj))
+        paths = aliased_paths.setdefault(oid, [])
+        if path not in paths:
+            paths.append(path)
+        if is_direct:
+            db = direct_bindings.setdefault(oid, [])
+            if path not in db:
+                db.append(path)
+
+        if oid in objects_by_id:
+            return
+        if depth > 4 or id(obj) in stack_ids:
+            return
+
+        size = None
+        if isinstance(obj, (str, bytes, list, tuple, dict, set, frozenset)) or _is_dataframe(obj):
+            try:
+                size = int(len(obj))
+            except Exception:
+                size = None
+
+        node = {
+            "id": oid,
+            "typeName": type(obj).__name__,
+            "mutable": _is_mutable_object(obj),
+            "repr": _safe_repr(obj),
+            "aliasedBy": paths,
+        }
+        if size is not None:
+            node["size"] = size
+        if _is_dataframe(obj):
+            node["columns"] = [str(c) for c in obj.columns.tolist()[:20]]
+
+        objects_by_id[oid] = node
+        next_stack = stack_ids | {id(obj)}
+
+        children = []
+        if isinstance(obj, (list, tuple)):
+            for idx, item in enumerate(obj[:50]):
+                children.append({"key": str(idx), "objectId": str(id(item))})
+                walk_obj(item, f"{path}[{idx}]", False, depth + 1, next_stack)
+        elif isinstance(obj, (set, frozenset)):
+            for idx, item in enumerate(list(obj)[:50]):
+                children.append({"objectId": str(id(item))})
+                walk_obj(item, f"{path}{{{idx}}}", False, depth + 1, next_stack)
+        elif isinstance(obj, dict):
+            for idx, (k, v) in enumerate(obj.items()):
+                if idx >= 50:
+                    break
+                k_label = str(k)
+                children.append({"key": k_label, "objectId": str(id(v))})
+                walk_obj(v, f"{path}[{k!r}]", False, depth + 1, next_stack)
+
+        if children:
+            node["children"] = children
+
+    module_bindings = []
+    for k, v in ns.items():
+        if _is_inspectable_binding(str(k), v):
+            module_bindings.append({"name": str(k), "objectId": str(id(v))})
+            walk_obj(v, str(k), True, 0, set())
+
+    frames = [{
+        "frameId": "frame:module",
+        "scopeName": "module",
+        "line": len(code.splitlines()) or 1,
+        "bindings": module_bindings,
+    }]
+
+    for f_entry in captured_fn_frames:
+        f_bindings = []
+        for bname, bval in f_entry["rawBindings"]:
+            f_bindings.append({"name": bname, "objectId": str(id(bval))})
+            walk_obj(bval, f"{f_entry['scopeName']}.{bname}", True, 0, set())
+        frames.append({
+            "frameId": f_entry["frameId"],
+            "scopeName": f_entry["scopeName"],
+            "line": f_entry["line"],
+            "bindings": f_bindings,
+        })
+
+    objects_list = list(objects_by_id.values())
+    aliases = []
+    for node in objects_list:
+        oid = node["id"]
+        paths = node["aliasedBy"]
+        if len(paths) > 1 and (node["mutable"] or node["typeName"] in ("tuple", "frozenset")):
+            d_paths = direct_bindings.get(oid, [])
+            kind = "direct" if len(d_paths) > 1 else "nested"
+            aliases.append({
+                "objectId": oid,
+                "typeName": node["typeName"],
+                "mutable": node["mutable"],
+                "paths": list(paths),
+                "kind": kind,
+            })
+
+    return json.dumps({
+        "ok": True,
+        "frames": frames,
+        "objects": objects_list,
+        "aliases": aliases,
+    }, allow_nan=False)
 
 
 def barthon_benchmark(setup_code: str, slow_code: str, fast_code: str, sizes: list) -> str:

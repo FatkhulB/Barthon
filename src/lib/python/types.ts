@@ -170,8 +170,122 @@ export interface XRayStep {
 }
 
 export type XRayResult =
-  | { ok: true; steps: XRayStep[]; truncated: boolean }
+  | { ok: true; steps: XRayStep[]; truncated: boolean; limitReason?: "STEP_LIMIT" }
   | { ok: false; error: RunErrorDetail };
+
+export type LineageSourceKind =
+  | "dataset_var"
+  | "dataset_column"
+  | "variable"
+  | "dataframe_column";
+
+export type LineageSlot = 1 | 2 | 3 | 4 | 5 | 6;
+
+export interface LineageLink {
+  slot: LineageSlot;
+  fromSource: string;
+  fromLine: number;
+  fromKind: LineageSourceKind;
+  toLine: number;
+  toTarget: string;
+  column?: string;
+}
+
+export interface LineageGraph {
+  links: LineageLink[];
+  totalCount: number;
+  overflowCount: number;
+  parseFailed: boolean;
+}
+
+export interface HeapBinding {
+  name: string;
+  objectId: string;
+}
+
+export interface HeapFrame {
+  frameId: string;
+  scopeName: string;
+  line: number;
+  bindings: HeapBinding[];
+}
+
+export interface HeapChildRef {
+  key?: string;
+  objectId: string;
+}
+
+export interface HeapObjectNode {
+  id: string;
+  typeName: string;
+  mutable: boolean;
+  repr: string;
+  size?: number;
+  columns?: string[];
+  children?: HeapChildRef[];
+  aliasedBy: string[];
+}
+
+export interface HeapAliasGroup {
+  objectId: string;
+  typeName: string;
+  mutable: boolean;
+  paths: string[];
+  kind: "direct" | "nested";
+}
+
+export type HeapGraphSnapshot =
+  | {
+      ok: true;
+      frames: HeapFrame[];
+      objects: HeapObjectNode[];
+      aliases: HeapAliasGroup[];
+    }
+  | { ok: false; error: RunErrorDetail };
+
+export type F4ChangeKind = "collection" | "null_check" | "merge_how" | "sort_dir";
+
+export interface F4CycleResult {
+  code: string;
+  cursor: number;
+  changed: F4ChangeKind;
+}
+
+export type StructurePreviewState =
+  | {
+      kind: "mutability";
+      collectionType: "list" | "tuple" | "set";
+      mutable: boolean;
+      ordered: boolean;
+      uniqueElements: boolean;
+      badgeKey: string;
+    }
+  | {
+      kind: "venn";
+      joinType: "inner" | "left" | "right" | "outer";
+      regions: { leftOnly: boolean; intersection: boolean; rightOnly: boolean };
+      badgeKey: string;
+    }
+  | {
+      kind: "null_check";
+      mode: "is_none" | "is_not_none" | "eq_none" | "neq_none";
+      pythonic: boolean;
+      badgeKey: string;
+    }
+  | {
+      kind: "sort_dir";
+      param: "reverse" | "ascending";
+      direction: "asc" | "desc";
+      badgeKey: string;
+    }
+  | {
+      kind: "slice";
+      start: number | null;
+      stop: number | null;
+      step: number | null;
+      reversed: boolean;
+      badgeKey: string;
+    };
 
 export interface BenchmarkPoint {
   size: number;
@@ -205,6 +319,8 @@ export interface PythonEngine {
   reset(dataset: DatasetSpec, mutation?: SeedMutation): Promise<void>;
   analyze(code: string): Promise<AnalyzeResult>;
   traceXRay(code: string, opts?: { maxSteps?: number }): Promise<XRayResult>;
+  extractAstLineage?(code: string, datasetMetaJson: string): Promise<LineageGraph>;
+  captureHeap?(code: string): Promise<HeapGraphSnapshot>;
   benchmark(
     setup: string,
     slowCode: string,

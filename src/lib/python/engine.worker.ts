@@ -31,7 +31,9 @@ type WorkerMessage =
       requiresPandas?: boolean;
     }
   | { id: number; type: "drop_fork"; forkId: string }
-  | { id: number; type: "trace_xray"; code: string; maxSteps?: number }
+  | { id: number; type: "trace_xray"; code: string; maxSteps?: number; target?: string }
+  | { id: number; type: "extract_lineage"; code: string; datasetMetaJson: string }
+  | { id: number; type: "capture_heap"; code: string; target?: string }
   | { id: number; type: "benchmark"; setup: string; slowCode: string; fastCode: string; sizes: number[] };
 
 let pyodide: PyodideInstance | null = null;
@@ -152,7 +154,24 @@ async function handleRequest(msg: WorkerMessage): Promise<unknown> {
       if (codeNeedsScientificStack(msg.code)) {
         await ensureScientificStack(pyodide);
       }
-      const raw = callPy(pyodide, "barthon_trace_xray", msg.code, msg.maxSteps ?? 200);
+      const raw = callPy(
+        pyodide,
+        "barthon_trace_xray",
+        msg.code,
+        msg.maxSteps ?? 200,
+        msg.target ?? "active",
+      );
+      return JSON.parse(raw);
+    }
+    case "extract_lineage": {
+      const raw = callPy(pyodide, "barthon_extract_lineage", msg.code, msg.datasetMetaJson);
+      return JSON.parse(raw);
+    }
+    case "capture_heap": {
+      if (codeNeedsScientificStack(msg.code)) {
+        await ensureScientificStack(pyodide);
+      }
+      const raw = callPy(pyodide, "barthon_capture_heap", msg.code, msg.target ?? "active");
       return JSON.parse(raw);
     }
     case "benchmark": {

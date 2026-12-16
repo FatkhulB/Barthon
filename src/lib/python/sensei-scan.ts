@@ -119,10 +119,16 @@ export function scanPythonStructure(code: string, spec?: GradingSpec): PythonStr
     }
   }
 
+  let delimDepth = 0;
   for (let i = 0; i < tokens.length; i++) {
-    if (tokens[i].text === "for" && i > 0 && tokens[i - 1].text !== ":") {
+    const t = tokens[i];
+    if (t.kind === "punct" && (t.text === "(" || t.text === "[" || t.text === "{")) {
+      delimDepth++;
+    } else if (t.kind === "punct" && (t.text === ")" || t.text === "]" || t.text === "}")) {
+      delimDepth = Math.max(0, delimDepth - 1);
+    } else if (t.kind === "keyword" && t.text === "for" && delimDepth > 0 && i > 0) {
       const prevTok = tokens[i - 1];
-      if (prevTok.kind !== "keyword" && !["\n", ";"].includes(prevTok.text)) {
+      if (!["(", "[", "{", ":", ",", ";"].includes(prevTok.text)) {
         hasComprehension = true;
         constructs.add("comprehension");
         break;

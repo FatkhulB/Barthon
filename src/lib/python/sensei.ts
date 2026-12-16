@@ -180,8 +180,20 @@ export function socraticHint(input: SocraticHintInput): SocraticHintOutput {
   };
 }
 
+function dedentBlock(raw: string): string {
+  const lines = raw.replace(/\r\n/g, "\n").split("\n");
+  const indents = lines
+    .filter((l) => l.trim().length > 0)
+    .map((l) => /^[ \t]*/.exec(l)?.[0].length ?? 0);
+  const minIndent = indents.length > 0 ? Math.min(...indents) : 0;
+  return lines
+    .map((l) => l.slice(minIndent))
+    .join("\n")
+    .trim();
+}
+
 function addCandidate(list: string[], seen: Set<string>, raw: string): void {
-  const trimmed = raw.trim();
+  const trimmed = dedentBlock(raw);
   if (trimmed.length === 0 || seen.has(trimmed)) return;
   seen.add(trimmed);
   list.push(trimmed);
@@ -190,6 +202,7 @@ function addCandidate(list: string[], seen: Set<string>, raw: string): void {
 function looksLikePythonSnippet(text: string): boolean {
   if (/^(?:def|class|import|from|for|while|if|try|return|print)\b/.test(text)) return true;
   if (/^[A-Za-z_][A-Za-z0-9_]*\s*=[^=]/.test(text)) return true;
+  if (/\bfor\b.+\bin\b/.test(text)) return true;
   return /[A-Za-z_][A-Za-z0-9_]*\s*\([^)]*\)/.test(text) && text.length >= 6;
 }
 
@@ -203,8 +216,7 @@ export function extractPythonCandidates(text: string): string[] {
 
   const fenceRe = /```(?:[A-Za-z0-9_-]*[ \t]*\n|[ \t]*)([\s\S]*?)```/g;
   masked = masked.replace(fenceRe, (full, body: string) => {
-    const trimmed = body.trim();
-    if (trimmed.length > 0) addCandidate(candidates, seen, trimmed);
+    addCandidate(candidates, seen, body);
     return " ".repeat(full.length);
   });
 
@@ -241,8 +253,6 @@ export function extractPythonCandidates(text: string): string[] {
   return candidates;
 }
 
-const ANGLE_PLACEHOLDER_RE = /<[A-Za-z_][A-Za-z0-9_-]*>/;
-
 /**
  * Verifies that Sensei/LLM output does not leak any Python code snippet that passes Grader D1.
  */
@@ -255,7 +265,7 @@ export async function validateAntiSpoiler(
   if (candidates.length === 0) return { leaked: false };
 
   for (const candidate of candidates) {
-    if (candidate.includes("❬") || candidate.includes("❭") || ANGLE_PLACEHOLDER_RE.test(candidate)) {
+    if (candidate.includes("❬") || candidate.includes("❭")) {
       continue;
     }
 

@@ -131,6 +131,24 @@ hasil = df_pelanggan.merge(p_sum, on="pelanggan_id", how="left").sort_values("no
     expect(pandasH3.params.template).not.toContain("pelanggan_id");
     expect(pandasH3.params.template).not.toContain("nominal_trx");
     expect(pandasH3.params.template).not.toContain("p_sum");
+
+    // Multi-line loop preceded by initialization must emit loop template, not comprehension
+    const loopSpec: GradingSpec = {
+      referenceCode: `
+total_nilai = 0
+for r in transaksi:
+    total_nilai += r["total"]
+`,
+      checkTarget: { kind: "variable", name: "total_nilai" },
+      expectedOrderMatters: false,
+      requiredConstructs: [],
+      forbiddenConstructs: [],
+      hiddenSeeds: [],
+    };
+    const loopH3 = socraticHint({ spec: loopSpec, code: "", stage: 3 });
+    expect(loopH3.params.template).toContain("for ❬item❭ in ❬koleksi❭:");
+    expect(loopH3.params.template).not.toContain("[");
+    expect(loopH3.params.constructs).not.toContain("comprehension");
   });
 });
 
@@ -227,6 +245,38 @@ describe("extractPythonCandidates & validateAntiSpoiler", () => {
       seed: "anti-var",
     });
     expect(varLeakRes.leaked).toBe(true);
+
+    // Leaked code containing an angle-bracket comment like `# <note>` must NOT bypass anti-spoiler
+    const commentAngleLeak = `
+      \`\`\`python
+      # <note>
+      def hitung_minuman(rows):
+          return sum(r["total"] for r in rows if r["kategori"] == "Minuman" and r["total"] > 85000)
+      \`\`\`
+    `;
+    const commentAngleRes = await validateAntiSpoiler(SPEC, commentAngleLeak, {
+      engine,
+      dataset: SENSEI_DATASET,
+      seed: "anti-angle-bypass",
+    });
+    expect(commentAngleRes.leaked).toBe(true);
+
+    // Inline backticked comprehension without function call must be extracted and caught
+    const compSpec: GradingSpec = {
+      referenceCode: `daftar_sku = [r["sku"] for r in transaksi]`,
+      checkTarget: { kind: "variable", name: "daftar_sku" },
+      expectedOrderMatters: true,
+      requiredConstructs: ["hasComprehension"],
+      forbiddenConstructs: [],
+      hiddenSeeds: ["extra_rows"],
+    };
+    const inlineCompLeak = 'Kamu bisa memakai `[r["sku"] for r in transaksi]` langsung.';
+    const inlineCompRes = await validateAntiSpoiler(compSpec, inlineCompLeak, {
+      engine,
+      dataset: SENSEI_DATASET,
+      seed: "anti-comp",
+    });
+    expect(inlineCompRes.leaked).toBe(true);
 
     // Parent learner sandbox untouched
     const checkParent = await engine.run(`parent_keep`);

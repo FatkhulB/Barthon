@@ -166,8 +166,8 @@ function buildPivotShowAsLines(pivVar: string, spec: AnalyticsValueSpec): string
   switch (spec.showAs) {
     case "pct_of_total":
       return [
-        `_grand = float(${pivVar}.to_numpy(dtype=float).sum()) if len(${pivVar}) > 0 else 0.0`,
-        `${pivVar} = (${pivVar}.astype(float) * 100.0 / _grand) if _grand != 0.0 else (${pivVar}.astype(float) * 0.0)`,
+        `_grand = float(np.nansum(${pivVar}.to_numpy(dtype=float))) if len(${pivVar}) > 0 else 0.0`,
+        `${pivVar} = (${pivVar}.astype(float) * 100.0 / _grand) if (_grand != 0.0 and not np.isnan(_grand)) else (${pivVar}.astype(float) * 0.0)`,
       ];
     case "pct_of_row":
       return [

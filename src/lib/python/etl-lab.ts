@@ -354,16 +354,28 @@ function compileStepBody(step: EtlStep): string[] {
         });
         return [`_df = pd.DataFrame({${entries.join(", ")}})`];
       }
+      const needsRowHelper = step.aggregates.some(
+        (agg) => agg.fn === "count" && (agg.column === "*" || agg.column === ""),
+      );
       const aggDict = step.aggregates
         .map((agg) => {
-          const alias = agg.alias ?? `${agg.fn}_${agg.column}`;
+          const alias = agg.alias ?? `${agg.fn}_${agg.column === "*" ? "rows" : agg.column}`;
           const fn = ETL_AGG_MAP[agg.fn];
-          return `${toPyLiteral(alias)}: pd.NamedAgg(column=${toPyLiteral(agg.column)}, aggfunc=${toPyLiteral(fn)})`;
+          const targetCol =
+            agg.fn === "count" && (agg.column === "*" || agg.column === "")
+              ? "__barthon_row__"
+              : agg.column;
+          return `${toPyLiteral(alias)}: pd.NamedAgg(column=${toPyLiteral(targetCol)}, aggfunc=${toPyLiteral(fn)})`;
         })
         .join(", ");
-      return [
+      const lines: string[] = [];
+      if (needsRowHelper) {
+        lines.push(`_df["__barthon_row__"] = 1`);
+      }
+      lines.push(
         `_df = _df.groupby(${toPyStrList(step.groupBy)}, as_index=False, dropna=False).agg(**{${aggDict}})`,
-      ];
+      );
+      return lines;
     }
 
     case "sort_values": {

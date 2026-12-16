@@ -1,4 +1,4 @@
-import { scanPython } from "./scanner";
+import { MAX_SCRIPT_LENGTH, type PythonEngine } from "./types";
 
 export const MAX_NOTEBOOK_BYTES = 2 * 1024 * 1024;
 export const MAX_NOTEBOOK_CELLS = 200;
@@ -22,6 +22,7 @@ export interface NotebookProject {
 
 export type ImportNotebookErrorCode =
   | "TOO_LARGE"
+  | "CELL_TOO_LARGE"
   | "TOO_MANY_CELLS"
   | "INVALID_NOTEBOOK"
   | "BLOCKED";
@@ -37,201 +38,6 @@ export type ImportNotebookResult =
       code: ImportNotebookErrorCode;
       message: string;
     };
-
-const BLOCKED_MODULES = new Set([
-  "js",
-  "pyodide",
-  "pyodide_js",
-  "micropip",
-  "subprocess",
-  "socket",
-  "urllib",
-  "http",
-  "ctypes",
-  "ftplib",
-  "smtplib",
-  "poplib",
-  "imaplib",
-  "telnetlib",
-  "xmlrpc",
-  "multiprocessing",
-  "pty",
-  "fcntl",
-  "resource",
-  "signal",
-  "importlib",
-  "builtins",
-  "posix",
-  "nt",
-  "webbrowser",
-  "shutil",
-  "sys",
-  "_io",
-  "inspect",
-  "pathlib",
-  "tempfile",
-  "glob",
-  "zipfile",
-  "tarfile",
-  "sqlite3",
-  "linecache",
-  "runpy",
-  "code",
-  "pdb",
-  "marshal",
-  "pickle",
-]);
-
-const BLOCKED_CALLS = new Set([
-  "__import__",
-  "eval",
-  "exec",
-  "compile",
-  "breakpoint",
-]);
-
-const BLOCKED_OS_ATTRS = new Set([
-  "system",
-  "popen",
-  "execv",
-  "execl",
-  "execlp",
-  "execvp",
-  "execve",
-  "execvpe",
-  "spawnl",
-  "spawnle",
-  "spawnlp",
-  "spawnv",
-  "spawnve",
-  "spawnvp",
-  "fork",
-  "forkpty",
-  "kill",
-  "killpg",
-  "remove",
-  "unlink",
-  "rmdir",
-  "removedirs",
-  "rename",
-  "replace",
-  "chmod",
-  "chown",
-  "environ",
-  "getenv",
-  "putenv",
-  "unsetenv",
-]);
-
-function checkCodeSafety(code: string): string | null {
-  const tokens = scanPython(code).filter(
-    (t) => t.kind !== "whitespace" && t.kind !== "comment",
-  );
-
-  for (let i = 0; i < tokens.length; i++) {
-    const tok = tokens[i];
-
-    if (tok.kind === "keyword" && tok.text === "import") {
-      // Scan module names in `import a, b.c as d`
-      let j = i + 1;
-      while (j < tokens.length) {
-        const cur = tokens[j];
-        if (cur.kind === "ident" || cur.kind === "builtin") {
-          const rootMod = cur.text;
-          if (BLOCKED_MODULES.has(rootMod)) {
-            return `BLOCKED_IMPORT:${rootMod}`;
-          }
-          // Skip `.submod` and optional `as alias`
-          j++;
-          while (
-            j + 1 < tokens.length &&
-            tokens[j].text === "." &&
-            (tokens[j + 1].kind === "ident" || tokens[j + 1].kind === "builtin")
-          ) {
-            j += 2;
-          }
-          if (
-            j + 1 < tokens.length &&
-            tokens[j].kind === "keyword" &&
-            tokens[j].text === "as"
-          ) {
-            j += 2;
-          }
-          if (j < tokens.length && tokens[j].text === ",") {
-            j++;
-            continue;
-          }
-          break;
-        }
-        break;
-      }
-    }
-
-    if (tok.kind === "keyword" && tok.text === "from") {
-      const modTok = tokens[i + 1];
-      if (modTok && (modTok.kind === "ident" || modTok.kind === "builtin")) {
-        if (BLOCKED_MODULES.has(modTok.text)) {
-          return `BLOCKED_IMPORT:${modTok.text}`;
-        }
-        if (modTok.text === "os") {
-          let j = i + 2;
-          while (
-            j + 1 < tokens.length &&
-            tokens[j].text === "." &&
-            (tokens[j + 1].kind === "ident" || tokens[j + 1].kind === "builtin")
-          ) {
-            j += 2;
-          }
-          if (tokens[j]?.kind === "keyword" && tokens[j].text === "import") {
-            let k = j + 1;
-            while (k < tokens.length) {
-              const impTok = tokens[k];
-              if (impTok.text === "(") {
-                k++;
-                continue;
-              }
-              if (impTok.kind === "ident" || impTok.kind === "builtin") {
-                if (BLOCKED_OS_ATTRS.has(impTok.text)) {
-                  return `BLOCKED_OS_ATTR:${impTok.text}`;
-                }
-                k++;
-                if (tokens[k]?.kind === "keyword" && tokens[k].text === "as") {
-                  k += 2;
-                }
-                if (tokens[k]?.text === ",") {
-                  k++;
-                  continue;
-                }
-                break;
-              }
-              break;
-            }
-          }
-        }
-      }
-    }
-
-    if (
-      (tok.kind === "ident" || tok.kind === "builtin") &&
-      BLOCKED_CALLS.has(tok.text) &&
-      tokens[i + 1]?.text === "("
-    ) {
-      return `BLOCKED_CALL:${tok.text}`;
-    }
-
-    if (
-      tok.kind === "ident" &&
-      tok.text === "os" &&
-      tokens[i + 1]?.text === "." &&
-      tokens[i + 2] &&
-      BLOCKED_OS_ATTRS.has(tokens[i + 2].text)
-    ) {
-      return `BLOCKED_OS_ATTR:${tokens[i + 2].text}`;
-    }
-  }
-
-  return null;
-}
 
 function toIpynbSourceLines(text: string): string[] {
   if (text.length === 0) return [];
@@ -256,7 +62,9 @@ function fromIpynbSource(source: unknown): string | null {
 export function exportPythonScript(project: NotebookProject): string {
   const headerLines = [`# barthon:title=${project.title}`];
   if (project.description) {
-    headerLines.push(`# barthon:description=${project.description.replace(/\r?\n/g, " ")}`);
+    headerLines.push(
+      `# barthon:description=${project.description.replace(/\r?\n/g, " ")}`,
+    );
   }
   if (project.metadata?.capstoneSlug) {
     headerLines.push(`# barthon:capstone=${project.metadata.capstoneSlug}`);
@@ -346,10 +154,12 @@ function parsePythonPercentScript(
       title = line.slice("# barthon:title=".length).trim() || title;
       lineIdx++;
     } else if (line.startsWith("# barthon:description=")) {
-      description = line.slice("# barthon:description=".length).trim() || undefined;
+      description =
+        line.slice("# barthon:description=".length).trim() || undefined;
       lineIdx++;
     } else if (line.startsWith("# barthon:capstone=")) {
-      capstoneSlug = line.slice("# barthon:capstone=".length).trim() || undefined;
+      capstoneSlug =
+        line.slice("# barthon:capstone=".length).trim() || undefined;
       lineIdx++;
     } else if (line.trim() === "" && lineIdx > 0) {
       lineIdx++;
@@ -365,7 +175,10 @@ function parsePythonPercentScript(
 
   const flushCell = () => {
     if (currentKind === null) return;
-    while (currentLines.length > 0 && currentLines[currentLines.length - 1] === "") {
+    while (
+      currentLines.length > 0 &&
+      currentLines[currentLines.length - 1] === ""
+    ) {
       currentLines.pop();
     }
     if (currentKind === "markdown") {
@@ -389,8 +202,6 @@ function parsePythonPercentScript(
       sawMarker = true;
       flushCell();
       currentKind = /\[markdown\]/i.test(trimmed) ? "markdown" : "code";
-    } else if (sawMarker) {
-      currentLines.push(line);
     } else {
       currentLines.push(line);
     }
@@ -399,7 +210,10 @@ function parsePythonPercentScript(
   if (sawMarker) {
     flushCell();
   } else {
-    while (currentLines.length > 0 && currentLines[currentLines.length - 1] === "") {
+    while (
+      currentLines.length > 0 &&
+      currentLines[currentLines.length - 1] === ""
+    ) {
       currentLines.pop();
     }
     cells.push({ kind: "code", source: currentLines.join("\n") });
@@ -486,11 +300,15 @@ function parseJupyterNotebookJson(
   }
 
   const meta =
-    doc.metadata && typeof doc.metadata === "object" && !Array.isArray(doc.metadata)
+    doc.metadata &&
+    typeof doc.metadata === "object" &&
+    !Array.isArray(doc.metadata)
       ? (doc.metadata as Record<string, unknown>)
       : {};
   const barthonMeta =
-    meta.barthon && typeof meta.barthon === "object" && !Array.isArray(meta.barthon)
+    meta.barthon &&
+    typeof meta.barthon === "object" &&
+    !Array.isArray(meta.barthon)
       ? (meta.barthon as Record<string, unknown>)
       : {};
 
@@ -500,11 +318,13 @@ function parseJupyterNotebookJson(
       ? barthonMeta.title.trim()
       : fallbackTitle;
   const description =
-    typeof barthonMeta.description === "string" && barthonMeta.description.trim().length > 0
+    typeof barthonMeta.description === "string" &&
+    barthonMeta.description.trim().length > 0
       ? barthonMeta.description.trim()
       : undefined;
   const capstoneSlug =
-    typeof barthonMeta.capstoneSlug === "string" && barthonMeta.capstoneSlug.trim().length > 0
+    typeof barthonMeta.capstoneSlug === "string" &&
+    barthonMeta.capstoneSlug.trim().length > 0
       ? barthonMeta.capstoneSlug.trim()
       : undefined;
 
@@ -522,12 +342,14 @@ function parseJupyterNotebookJson(
 
 /**
  * Validates and imports a `.py` script or `.ipynb` (nbformat v4) JSON bundle,
- * enforcing size (`<= 2 MB`), cell count (`<= 200`), schema, and sandbox import bounds.
+ * enforcing file size (`<= 2 MB`), cell count (`<= 200`), per-cell script length
+ * (`<= MAX_SCRIPT_LENGTH`), schema, and CPython AST security analysis via `engine.analyze()`.
  */
-export function importPythonOrNotebook(
+export async function importPythonOrNotebook(
   rawText: string,
   filename: string,
-): ImportNotebookResult {
+  engine: PythonEngine,
+): Promise<ImportNotebookResult> {
   const byteLength = new TextEncoder().encode(rawText).byteLength;
   if (byteLength > MAX_NOTEBOOK_BYTES) {
     return {
@@ -556,13 +378,20 @@ export function importPythonOrNotebook(
   }
 
   for (const cell of project.cells) {
+    if (cell.source.length > MAX_SCRIPT_LENGTH) {
+      return {
+        ok: false,
+        code: "CELL_TOO_LARGE",
+        message: `CELL_TOO_LARGE:${cell.source.length}`,
+      };
+    }
     if (cell.kind !== "code") continue;
-    const blocked = checkCodeSafety(cell.source);
-    if (blocked) {
+    const analysis = await engine.analyze(cell.source);
+    if (!analysis.allowed) {
       return {
         ok: false,
         code: "BLOCKED",
-        message: blocked,
+        message: analysis.reason ?? "BLOCKED",
       };
     }
   }

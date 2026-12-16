@@ -9,6 +9,7 @@ import {
   importPythonOrNotebook,
   MAX_NOTEBOOK_BYTES,
   MAX_NOTEBOOK_CELLS,
+  MAX_SCRIPT_LENGTH,
   runAnalytics,
   runComplexityComparison,
   runEtlPipeline,
@@ -249,6 +250,33 @@ describe("Task 5 Python Lab Simulators & .py/.ipynb Pipeline", () => {
         0,
       );
       expect(grandPct).toBeCloseTo(100, 5);
+
+      // Pivot pct_of_total must remain valid when a bucket cell evaluates to NaN
+      await engine.run(`
+df_pivot_nan = pd.DataFrame({
+    "cabang": ["Jakarta", "Jakarta", "Bandung"],
+    "kategori": ["Kopi", "Teh", "Kopi"],
+    "omzet": [100.0, float("nan"), 300.0],
+})
+`);
+      const nanPivotRes = await runAnalytics(engine, {
+        sourceVar: "df_pivot_nan",
+        rows: ["cabang"],
+        columns: ["kategori"],
+        values: [
+          { fn: "avg", column: "omzet", alias: "rata", showAs: "pct_of_total" },
+        ],
+        filters: [],
+      });
+      expect(nanPivotRes.ok).toBe(true);
+      if (nanPivotRes.ok && nanPivotRes.dataframe) {
+        const nanSum = nanPivotRes.dataframe.rows.reduce(
+          (acc, r) =>
+            acc + Number(r.rata__Kopi ?? 0) + Number(r.rata__Teh ?? 0),
+          0,
+        );
+        expect(nanSum).toBeCloseTo(100, 5);
+      }
     });
   });
 
@@ -412,6 +440,29 @@ df_kuartal = pd.DataFrame({
         { cabang: "Jakarta", periode: "q2", nilai: 150 },
       ]);
     });
+
+    it("supports groupby_agg with count on '*' when groupBy is non-empty", async () => {
+      await engine.reset(SALES_DATASET);
+
+      const res = await runEtlPipeline(engine, "df_penjualan", [
+        {
+          type: "groupby_agg",
+          groupBy: ["cabang"],
+          aggregates: [
+            { fn: "count", column: "*", alias: "jml_baris" },
+            { fn: "sum", column: "omzet", alias: "total_omzet" },
+          ],
+        },
+        { type: "sort_values", by: [{ column: "cabang", dir: "asc" }] },
+      ]);
+
+      expect(res.ok).toBe(true);
+      if (!res.ok || !res.dataframe) return;
+      expect(res.dataframe.rows).toEqual([
+        { cabang: "Bandung", jml_baris: 2, total_omzet: 200000 },
+        { cabang: "Jakarta", jml_baris: 3, total_omzet: 200000 },
+      ]);
+    });
   });
 
   describe("Engine Lab (Heap Aliasing, Step Debugger, Big-O Comparison, 2D Sensitivity Grid)", () => {
@@ -532,9 +583,25 @@ for x in items:
       expect(grid.matrix[0]).toHaveLength(2);
       expect(grid.cells).toHaveLength(4);
       // Higher interest rate (12% vs 6%) yields higher monthly payment at same tenor
-      expect(grid.matrix[1][0]).toBeGreaterThan(grid.matrix[0][0]);
+      expect(Number(grid.matrix[1][0])).toBeGreaterThan(Number(grid.matrix[0][0]));
       // Longer tenor (24 vs 12) yields lower monthly payment at same rate
-      expect(grid.matrix[0][1]).toBeLessThan(grid.matrix[0][0]);
+      expect(Number(grid.matrix[0][1])).toBeLessThan(Number(grid.matrix[0][0]));
+
+      // Non-finite cells (e.g., division by zero) serialize cleanly as null without crashing JSON
+      const divZeroGrid = await buildSensitivityGrid(engine, {
+        rowParam: "x",
+        colParam: "y",
+        rowValues: [0, 2],
+        colValues: [1, 4],
+        formulaExpr: "y / x",
+      });
+      expect(divZeroGrid.ok).toBe(true);
+      if (divZeroGrid.ok) {
+        expect(divZeroGrid.matrix[0]).toEqual([null, null]);
+        expect(divZeroGrid.matrix[1]).toEqual([0.5, 2]);
+        expect(divZeroGrid.min).toBe(0.5);
+        expect(divZeroGrid.max).toBe(2);
+      }
     });
   });
 
@@ -562,7 +629,7 @@ for x in items:
       expect(pyAnalyze.allowed).toBe(true);
       expect(pyAnalyze.shape.parseFailed).toBe(false);
 
-      const pyImported = importPythonOrNotebook(pyScript, "rekap.py");
+      const pyImported = await importPythonOrNotebook(pyScript, "rekap.py", engine);
       expect(pyImported.ok).toBe(true);
       if (pyImported.ok) {
         expect(pyImported.project.title).toBe(sampleProject.title);
@@ -581,7 +648,7 @@ for x in items:
       expect(parsed.cells[0].cell_type).toBe("markdown");
       expect(parsed.cells[1].cell_type).toBe("code");
 
-      const ipynbImported = importPythonOrNotebook(ipynbRaw, "rekap.ipynb");
+      const ipynbImported = await importPythonOrNotebook(ipynbRaw, "rekap.ipynb", engine);
       expect(ipynbImported.ok).toBe(true);
       if (ipynbImported.ok) {
         expect(ipynbImported.project.title).toBe(sampleProject.title);
@@ -589,11 +656,17 @@ for x in items:
       }
     });
 
-    it("rejects > 2 MB, > 200 cells, invalid JSON, and blocked imports", () => {
+    it("rejects > 2 MB, > MAX_SCRIPT_LENGTH cell, > 200 cells, invalid JSON, and blocked AST primitives via engine.analyze()", async () => {
       const tooBig = "# " + "x".repeat(MAX_NOTEBOOK_BYTES + 100);
-      expect(importPythonOrNotebook(tooBig, "huge.py")).toMatchObject({
+      expect(await importPythonOrNotebook(tooBig, "huge.py", engine)).toMatchObject({
         ok: false,
         code: "TOO_LARGE",
+      });
+
+      const longCell = `x = "${"a".repeat(MAX_SCRIPT_LENGTH + 10)}"`;
+      expect(await importPythonOrNotebook(longCell, "long-cell.py", engine)).toMatchObject({
+        ok: false,
+        code: "CELL_TOO_LARGE",
       });
 
       const manyCellsNotebook = JSON.stringify({
@@ -609,68 +682,68 @@ for x in items:
         })),
       });
       expect(
-        importPythonOrNotebook(manyCellsNotebook, "many.ipynb"),
+        await importPythonOrNotebook(manyCellsNotebook, "many.ipynb", engine),
       ).toMatchObject({
         ok: false,
         code: "TOO_MANY_CELLS",
       });
 
       expect(
-        importPythonOrNotebook("{not-valid-json", "broken.ipynb"),
+        await importPythonOrNotebook("{not-valid-json", "broken.ipynb", engine),
       ).toMatchObject({
         ok: false,
         code: "INVALID_NOTEBOOK",
       });
 
-      expect(
-        importPythonOrNotebook(
-          `import subprocess\nsubprocess.run(["id"])`,
-          "evil.py",
-        ),
-      ).toMatchObject({
-        ok: false,
-        code: "BLOCKED",
-      });
+      for (const hostile of [
+        `import subprocess\nsubprocess.run(["id"])`,
+        `import os as o\no.system("ls")`,
+        `from os import *\nsystem("ls")`,
+        `import os\nos.path.os.system("ls")`,
+        `import io\nio.open("/etc/passwd")`,
+        `open("/etc/passwd").read()`,
+        `getattr((), "__subclasses__")`,
+        `().__class__`,
+        `import operator\noperator.attrgetter("__class__")(1)`,
+      ]) {
+        expect(
+          await importPythonOrNotebook(hostile, "evil.py", engine),
+        ).toMatchObject({
+          ok: false,
+          code: "BLOCKED",
+        });
+
+        const ipynbHostile = JSON.stringify({
+          nbformat: 4,
+          nbformat_minor: 5,
+          metadata: {},
+          cells: [
+            {
+              cell_type: "code",
+              metadata: {},
+              execution_count: null,
+              outputs: [],
+              source: [hostile],
+            },
+          ],
+        });
+        expect(
+          await importPythonOrNotebook(ipynbHostile, "evil.ipynb", engine),
+        ).toMatchObject({
+          ok: false,
+          code: "BLOCKED",
+        });
+      }
 
       expect(
-        importPythonOrNotebook(
-          `from os import system\nsystem("id")`,
-          "evil-os.py",
-        ),
-      ).toMatchObject({
-        ok: false,
-        code: "BLOCKED",
-      });
-
-      expect(
-        importPythonOrNotebook(
+        await importPythonOrNotebook(
           `# catatan: jangan import subprocess\nx = "from os import system"\nprint(x)`,
           "safe-comment.py",
+          engine,
         ),
       ).toMatchObject({
         ok: true,
       });
-
-      const blockedIpynb = JSON.stringify({
-        nbformat: 4,
-        nbformat_minor: 5,
-        metadata: {},
-        cells: [
-          {
-            cell_type: "code",
-            metadata: {},
-            execution_count: null,
-            outputs: [],
-            source: ["from urllib import request\n"],
-          },
-        ],
-      });
-      expect(
-        importPythonOrNotebook(blockedIpynb, "evil.ipynb"),
-      ).toMatchObject({
-        ok: false,
-        code: "BLOCKED",
-      });
-    });
+    }, 30_000);
   });
 });

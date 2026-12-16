@@ -105,6 +105,8 @@ _BLOCKED_DUNDER_ATTRS = frozenset({
     "__subclasses__",
     "__globals__",
     "__builtins__",
+    "__class__",
+    "__bases__",
     "f_globals",
     "f_builtins",
 })
@@ -462,6 +464,20 @@ def _analyze_ast(code: str):
         if name in _SHADOWABLE_BUILTINS:
             add_unique(shadowed, name)
 
+    os_names = {"os"}
+    io_names = {"io"}
+    operator_names = {"operator"}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            for alias in n.names:
+                local_name = alias.asname or alias.name.split(".")[0]
+                if alias.name == "os":
+                    os_names.add(local_name)
+                elif alias.name == "io":
+                    io_names.add(local_name)
+                elif alias.name == "operator":
+                    operator_names.add(local_name)
+
     for node in ast.walk(tree):
         if reason is None:
             if isinstance(node, ast.Import):
@@ -493,14 +509,14 @@ def _analyze_ast(code: str):
             elif isinstance(node, ast.Attribute):
                 if node.attr in _BLOCKED_DUNDER_ATTRS:
                     reason = f"BLOCKED_ATTR:{node.attr}"
-                elif isinstance(node.value, ast.Name) and node.value.id == "os" and node.attr in _BLOCKED_OS_ATTRS:
+                elif isinstance(node.value, ast.Name) and node.value.id in os_names and node.attr in _BLOCKED_OS_ATTRS:
                     reason = f"BLOCKED_OS:{node.attr}"
-                elif isinstance(node.value, ast.Name) and node.value.id == "io" and node.attr not in _SAFE_IO_EXPORTS:
+                elif isinstance(node.value, ast.Name) and node.value.id in io_names and node.attr not in _SAFE_IO_EXPORTS:
                     reason = f"BLOCKED_IO:{node.attr}"
                 elif (
                     isinstance(node.value, ast.Attribute)
                     and isinstance(node.value.value, ast.Name)
-                    and node.value.value.id == "os"
+                    and node.value.value.id in os_names
                     and node.value.attr == "path"
                     and node.attr == "os"
                 ):
@@ -525,6 +541,18 @@ def _analyze_ast(code: str):
                         if isinstance(target_arg, ast.Constant) and isinstance(target_arg.value, str):
                             if not _is_sandbox_path(target_arg.value):
                                 reason = f"BLOCKED_PATH:{target_arg.value}"
+                elif (
+                    isinstance(node.func, ast.Attribute)
+                    and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id in operator_names
+                    and node.func.attr in ("attrgetter", "methodcaller")
+                ):
+                    for arg in node.args:
+                        if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+                            for part in arg.value.split("."):
+                                if part.startswith("_") or part in _BLOCKED_DUNDER_ATTRS or part in _BLOCKED_OS_ATTRS:
+                                    reason = f"BLOCKED_ATTR:{arg.value}"
+                                    break
 
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             shape["hasFunctionDef"] = True

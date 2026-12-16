@@ -69,7 +69,7 @@ export interface SensitivityGridConfig {
 export interface SensitivityGridCell {
   row: number;
   col: number;
-  value: number;
+  value: number | null;
 }
 
 export type SensitivityGridResult =
@@ -79,10 +79,10 @@ export type SensitivityGridResult =
       colParam: string;
       rowValues: number[];
       colValues: number[];
-      matrix: number[][];
+      matrix: Array<Array<number | null>>;
       cells: SensitivityGridCell[];
-      min: number;
-      max: number;
+      min: number | null;
+      max: number | null;
       code: string;
     }
   | {
@@ -246,7 +246,9 @@ export async function buildSensitivityGrid(
     `${rowIdent}, ${colIdent} = np.meshgrid(_row_vals, _col_vals, indexing="ij")`,
     ...constLines,
     `_grid = np.asarray(${expr}, dtype=float)`,
-    `{"matrix": np.round(_grid, 6).tolist(), "min": float(np.nanmin(_grid)), "max": float(np.nanmax(_grid))}`,
+    `_safe_matrix = [[(None if not np.isfinite(float(v)) else round(float(v), 6)) for v in row] for row in _grid]`,
+    `_finite = _grid[np.isfinite(_grid)]`,
+    `{"matrix": _safe_matrix, "min": (float(np.min(_finite)) if _finite.size > 0 else None), "max": (float(np.max(_finite)) if _finite.size > 0 else None)}`,
   ].join("\n");
 
   const runRes = await engine.run(code, { exprOnly: true });
@@ -266,18 +268,19 @@ export async function buildSensitivityGrid(
   }
 
   const parsed = JSON.parse(runRes.valueJson) as {
-    matrix: number[][];
-    min: number;
-    max: number;
+    matrix: Array<Array<number | null>>;
+    min: number | null;
+    max: number | null;
   };
   const cells: SensitivityGridCell[] = [];
   cfg.rowValues.forEach((rowVal, rIdx) => {
     const rowArr = parsed.matrix[rIdx] ?? [];
     cfg.colValues.forEach((colVal, cIdx) => {
+      const rawCell = rowArr[cIdx];
       cells.push({
         row: rowVal,
         col: colVal,
-        value: Number(rowArr[cIdx] ?? 0),
+        value: rawCell === null || rawCell === undefined ? null : Number(rawCell),
       });
     });
   });

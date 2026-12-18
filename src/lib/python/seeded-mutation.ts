@@ -203,7 +203,7 @@ def _bt_apply_seed():
                 st = _next_int(st)
                 j = st % (i + 1)
                 perm[i], perm[j] = perm[j], perm[i]
-            if perm == list(range(n)):
+            if perm[0] == 0 or perm == list(range(n)):
                 perm = perm[1:] + perm[:1]
             _g[name] = df.iloc[perm].reset_index(drop=True)
 
@@ -265,7 +265,7 @@ def _bt_apply_seed():
                 st = _next_int(st)
                 j = st % (i + 1)
                 perm[i], perm[j] = perm[j], perm[i]
-            if perm == list(range(n)):
+            if perm[0] == 0 or perm == list(range(n)):
                 perm = perm[1:] + perm[:1]
             lst[:] = [lst[i] for i in perm]
 

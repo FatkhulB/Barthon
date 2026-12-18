@@ -1,0 +1,126 @@
+export const T0_05_COPY: Record<string, string> = {
+  "t0.m05.title": "Perulangan for Pertama & Rekap Warung",
+  "t0.m05.subtitle":
+    "Gunakan loop for, akumulator, list .append(), serta sum/len/min/max untuk menyusun rekap kas harian.",
+  "t0.m05.brief":
+    "Iterasi setiap entri `k` di `kas_harian`. Hitung `omzet = k[\"omzet_tunai\"] + k[\"omzet_qris\"]`, akumulasikan ke `total_omzet`, dan kumpulkan `omzet` ke `omzet_harian` serta `k[\"biaya_ops\"]` ke `biaya_harian`. Setelah loop selesai, susun dict `rekap_warung` dengan kunci `jumlah_hari`, `total_omzet`, `total_biaya`, `laba_bersih`, `omzet_terendah`, `omzet_tertinggi`, dan `rata_rata_omzet`.",
+  "t0.m05.deep.concept":
+    "Perulangan `for` mengeksekusi blok berindentasi satu kali untuk setiap elemen dalam koleksi seperti `list`. Dengan menyiapkan akumulator (`total = 0`) dan list penampung (`items = []`) sebelum loop, kita bisa mengagregasi ratusan baris transaksi tanpa menyalin kode secara manual.",
+  "t0.m05.deep.mathTitle": "Sigma Penjumlahan, Ekstremum & Rata-Rata Harian",
+  "t0.m05.deep.var.i": "Indeks/elemen tiap hari di `kas_harian` yang dikunjungi berurutan oleh loop.",
+  "t0.m05.deep.var.n": "Jumlah hari yang berhasil direkap (`len(omzet_harian)`).",
+  "t0.m05.deep.var.sigma": "Operator akumulasi total omzet (`+=`) dan total biaya (`sum(...)`).",
+  "t0.m05.deep.worked":
+    "Pada 6 hari kas_harian, omzet tiap hari adalah tunai + QRIS (800rb s.d. 1.310rb). Loop menjumlahkan total_omzet = 6.085.000, total_biaya = 1.495.000, laba_bersih = 4.590.000, min = 800.000, max = 1.310.000, rata-rata = 6.085.000 / 6.",
+  "t0.m05.deep.syn.for": "Mengikat variabel `k` ke tiap dict harian secara berurutan dari awal hingga akhir list.",
+  "t0.m05.deep.syn.accum": "Operator `+=` menambahkan nilai baru ke nilai lama di dalam akumulator.",
+  "t0.m05.deep.syn.builtins": "Fungsi agregasi bawaan CPython bekerja $O(n)$ langsung di atas list angka.",
+  "t0.m05.deep.exec1": "Inisialisasi `total_omzet = 0` dan dua list kosong sebelum `for` dimulai.",
+  "t0.m05.deep.exec2": "Di dalam loop, hitung `omzet` hari berjalan, perbarui akumulator, lalu `.append()` ke list.",
+  "t0.m05.deep.exec3": "Di luar loop (indentasi kembali ke kiri), hitung `sum`, `len`, `min`, `max` dan susun dict hasil.",
+  "t0.m05.deep.whyReason":
+    "Data bisnis nyata jumlah barisnya selalu berubah setiap hari. Kode dengan `for` bekerja sama baiknya untuk 6 hari maupun 6.000 hari.",
+  "t0.m05.deep.badLabel": "Mengakses kas_harian[0], [1], [2] secara manual satu per satu",
+  "t0.m05.deep.goodLabel": "Mengiterasi kas_harian dengan for loop + fungsi agregat",
+  "t0.m05.deep.verdict":
+    "Penjumlahan manual langsung gagal jika ada hari ke-7 (hidden seed `extra_rows`). Loop `for` otomatis menyesuaikan panjang dataset.",
+  "t0.m05.deep.uc1": "Rekap tutup buku kasir harian untuk laporan laba rugi mingguan.",
+  "t0.m05.deep.uc2": "Mendeteksi hari dengan penjualan terendah dan tertinggi dalam satu periode.",
+  "t0.m05.deep.pitfall":
+    "Jangan menginisialisasi `total_omzet = 0` di DALAM blok `for`, karena angkanya akan ter-reset ke nol setiap iterasi.",
+
+  "t0.m05.s1.headline": "Iterasi kas_harian dengan for dan susun dict rekap_warung",
+  "t0.m05.s1.why": "Mengubah daftar kas harian menjadi 7 metrik ringkasan eksekutif warung.",
+  "t0.m05.s1.worked": "Setiap hari menyumbang `omzet` ke `total_omzet` dan `omzet_harian`, lalu diringkas dengan `len/sum/min/max`.",
+  "t0.m05.s1.tok.for": "Memulai perulangan untuk setiap elemen dict `k` di `kas_harian`.",
+  "t0.m05.s1.tok.accum": "Menambahkan `omzet` hari tersebut ke `total_omzet`.",
+  "t0.m05.s1.tok.append": "Menambahkan satu nilai ke akhir list agar nanti bisa dihitung `min`/`max`/`sum`.",
+  "t0.m05.s1.tok.builtins": "Menghitung total, jumlah elemen, nilai minimum, dan maksimum dari list.",
+  "t0.m05.s1.exec1": "Kumpulkan omzet dan biaya setiap hari selama loop berjalan.",
+  "t0.m05.s1.exec2": "Hitung `jumlah_hari`, `total_biaya`, dan susun ketujuh kunci dict `rekap_warung`.",
+  "t0.m05.s1.pitfall": "Pastikan penyusunan `rekap_warung` berada di luar indentasi `for`, tepat setelah loop selesai.",
+  "t0.m05.s1.usecase": "Ringkasan otomatis omzet, biaya, dan laba bersih warung harian.",
+  "t0.m05.s1.hint1": "Siapkan akumulator dan list penampung di luar loop, isi di dalam loop, lalu ringkas setelah loop selesai.",
+  "t0.m05.s1.hint2": "Gunakan `for k in kas_harian:` untuk mengisi `total_omzet`, `omzet_harian`, dan `biaya_harian`; pakai `len`, `sum`, `min`, `max`.",
+  "t0.m05.s1.hint3":
+    "Struktur: for ❬hari❭ in ❬kas_harian❭: ❬hitung omzet❭; ❬akumulasi & append❭; lalu di luar loop isi dict dengan len(), sum(), min(), max().",
+
+  "t0.m05.b1.note": "Dasar: akumulator for-loop plus len/sum/min/max pada daftar kas harian warung.",
+
+  "t0.m05.b2.title": "Rekap Transaksi QRIS & Diskon Warung",
+  "t0.m05.b2.subtitle": "Gabungkan loop for dengan kondisi if untuk menghitung unit terjual, QRIS, dan total potongan.",
+  "t0.m05.b2.brief":
+    "Iterasi `transaksi_warung`. Hitung `total_qty` (jumlah semua `qty`), `total_diskon` (akumulasi `qty * diskon_unit`), dan `jumlah_qris` (berapa transaksi yang `metode_bayar`-nya `\"QRIS\"`). Simpan ke dict `rekap_transaksi` dengan kunci `jumlah_transaksi`, `total_qty`, `jumlah_qris`, dan `total_diskon`.",
+  "t0.m05.b2.note": "Variasi: pencacahan bersyarat (if di dalam for) pada daftar transaksi kasir.",
+  "t0.m05.b2.s1.headline": "Susun rekap_transaksi dengan penghitung bersyarat di dalam loop",
+  "t0.m05.b2.s1.why": "Mengetahui porsi pembayaran QRIS dan total potongan promosi yang keluar dari kas.",
+  "t0.m05.b2.s1.worked": "Dari 10 transaksi warung: total_qty dijumlahkan per baris, jumlah_qris bertambah hanya saat metode_bayar == 'QRIS'.",
+  "t0.m05.b2.s1.tok.for": "Mengunjungi setiap dict transaksi `t` secara berurutan.",
+  "t0.m05.b2.s1.tok.if": "Memfilter penghitung `jumlah_qris` khusus untuk pembayaran QRIS.",
+  "t0.m05.b2.s1.tok.len": "Mengambil jumlah total baris transaksi tanpa perlu counter manual tambahan.",
+  "t0.m05.b2.s1.exec1": "Inisialisasi tiga pencacah ke nol lalu perbarui di dalam `for`.",
+  "t0.m05.b2.s1.exec2": "Bangun dict `rekap_transaksi` dari pencacah dan `len(transaksi_warung)`.",
+  "t0.m05.b2.s1.pitfall": "Total diskon adalah `qty * diskon_unit`, bukan `diskon_unit` saja.",
+  "t0.m05.b2.s1.usecase": "Audit potongan kasir dan adopsi pembayaran non-tunai harian.",
+  "t0.m05.b2.s1.hint1": "Setiap transaksi menyumbang ke total qty dan total diskon; transaksi QRIS menambah counter QRIS.",
+  "t0.m05.b2.s1.hint2": "Letakkan `if` untuk mengecek metode bayar QRIS di dalam `for`, lalu pakai `len()` untuk jumlah transaksi.",
+  "t0.m05.b2.s1.hint3":
+    "Struktur: for ❬tx❭ in ❬transaksi_warung❭: ❬tambah qty & qty*diskon❭; if ❬metode == QRIS❭: ❬counter += 1❭; lalu buat dict dengan len().",
+
+  "t0.m05.b3.title": "Rekap Pesanan Lunas vs Batal Kafe",
+  "t0.m05.b3.subtitle": "Saring pesanan Lunas di dalam loop, kumpulkan nilai bersihnya, dan hitung statistik pesanan.",
+  "t0.m05.b3.brief":
+    "Iterasi `pesanan_kafe`. Untuk pesanan berstatus `\"Lunas\"`, hitung netto `qty * (harga_satuan - diskon_unit)` dan tambahkan ke list `netto_lunas`; jika tidak lunas, tambah penghitung `jumlah_batal`. Di luar loop, susun dict `rekap_kafe` dengan kunci `jumlah_lunas`, `jumlah_batal`, `total_lunas`, `max_pesanan`, dan `rata_lunas`.",
+  "t0.m05.b3.note": "Kompleks: menyaring data kotor/batal di dalam loop sebelum agregasi sum/len/max.",
+  "t0.m05.b3.s1.headline": "Kumpulkan netto pesanan Lunas dan hitung statistik kafe",
+  "t0.m05.b3.s1.why": "Pesanan berstatus Batal tidak boleh masuk omzet dan rata-rata tiket kafe.",
+  "t0.m05.b3.s1.worked": "Pesanan ORD-006 berstatus Batal terpisah ke `jumlah_batal = 1`, sedangkan 6 pesanan Lunas masuk `netto_lunas`.",
+  "t0.m05.b3.s1.tok.filter": "Memisahkan jalur pesanan Lunas agar omzet batal tidak ikut terhitung.",
+  "t0.m05.b3.s1.tok.append": "Menyimpan nilai netto tiap pesanan Lunas agar bisa dicari `max` dan `sum`.",
+  "t0.m05.b3.s1.tok.agg": "Menghitung total dan rata-rata khusus dari daftar pesanan yang Lunas.",
+  "t0.m05.b3.s1.exec1": "Pisahkan pesanan Lunas (hitung netto dan append) vs selain Lunas (tambah batal).",
+  "t0.m05.b3.s1.exec2": "Hitung agregat `sum`, `len`, `max`, dan `total / len` untuk `rekap_kafe`.",
+  "t0.m05.b3.s1.pitfall": "Pembagi untuk `rata_lunas` harus `len(netto_lunas)`, bukan `len(pesanan_kafe)` yang masih berisi pesanan Batal.",
+  "t0.m05.b3.s1.usecase": "Laporan kasir kafe yang memisahkan omzet riil dari nota void/batal.",
+  "t0.m05.b3.s1.hint1": "Hanya hitung netto untuk pesanan berstatus Lunas; pesanan lain cukup dihitung jumlahnya.",
+  "t0.m05.b3.s1.hint2": "Simpan tiap netto Lunas ke list dengan `.append()`, lalu gunakan `sum`, `len`, `max` di luar loop.",
+  "t0.m05.b3.s1.hint3":
+    "Struktur: for ❬o❭ in ❬pesanan_kafe❭: if ❬lunas❭: ❬netto_lunas.append(...)❭ else: ❬batal += 1❭; lalu ringkas total, max, dan rata-rata.",
+
+  "t0.m05.b4.title": "Valuasi Stok & Estimasi Laba SKU Aktif",
+  "t0.m05.b4.subtitle": "Saring SKU yang tidak diarsipkan, hitung nilai modal vs nilai jual, dan deteksi stok menipis.",
+  "t0.m05.b4.brief":
+    "Iterasi `sku_retail`. Abaikan SKU yang `status_arsip`-nya bernilai benar. Untuk SKU aktif: akumulasikan `nilai_modal` (`stok * harga_beli`) dan `nilai_jual` (`stok * harga_jual`), kumpulkan margin unit (`harga_jual - harga_beli`) ke list `margin_list`, dan hitung berapa SKU aktif yang `stok < 10` (`stok_menipis`). Simpan ke `ringkasan_stok_aktif` dengan kunci `jumlah_sku_aktif`, `stok_menipis`, `nilai_modal`, `nilai_jual`, `estimasi_laba`, dan `margin_tertinggi`.",
+  "t0.m05.b4.note": "Mastery: loop dengan guard kondisi bersarang, dua akumulator valuasi, dan agregasi margin.",
+  "t0.m05.b4.s1.headline": "Hitung valuasi stok SKU aktif dan deteksi stok menipis",
+  "t0.m05.b4.s1.why": "Manajemen gudang butuh valuasi aset aktif tanpa tercampur barang yang sudah diarsipkan.",
+  "t0.m05.b4.s1.worked": "Dari 6 SKU retail, ELK-999 diarsipkan sehingga dilewati; 5 SKU aktif menyumbang modal, nilai jual, laba, dan 3 SKU stok < 10.",
+  "t0.m05.b4.s1.tok.guard": "`if not s[\"status_arsip\"]:` memastikan SKU arsip tidak ikut dihitung.",
+  "t0.m05.b4.s1.tok.nested": "Pemeriksaan `stok < 10` diletakkan di dalam blok SKU aktif agar tidak menghitung arsip.",
+  "t0.m05.b4.s1.exec1": "Saring SKU aktif, akumulasi nilai modal & jual, kumpulkan margin, dan cacah stok < 10.",
+  "t0.m05.b4.s1.exec2": "Hitung `estimasi_laba = nilai_jual - nilai_modal` dan `max(margin_list)`.",
+  "t0.m05.b4.s1.pitfall": "Jangan menghitung `stok_menipis` di luar guard `not status_arsip`, karena SKU arsip ELK-999 juga punya stok < 10.",
+  "t0.m05.b4.s1.usecase": "Laporan nilai persediaan gudang & prioritas belanja bulanan.",
+  "t0.m05.b4.s1.hint1": "Batasi semua perhitungan di dalam loop hanya untuk SKU yang tidak diarsipkan.",
+  "t0.m05.b4.s1.hint2": "Gunakan `not s[\"status_arsip\"]`, lalu di dalamnya perbarui nilai modal/jual, list margin, dan cek `stok < 10`.",
+  "t0.m05.b4.s1.hint3":
+    "Struktur: for ❬s❭ in ❬sku_retail❭: if not ❬arsip❭: ❬akumulasi modal/jual & append margin❭; if ❬stok < 10❭: ❬menipis += 1❭; lalu buat dict dengan len() dan max().",
+
+  "t0.m05.dyn.title": "Rekap Kas & Hari Ramai (Dinamis #{{seedTag}})",
+  "t0.m05.dyn.brief":
+    "Dataset kas harian diacak ({{seedTag}}). Iterasi `kas_harian`: hitung `omzet` (`omzet_tunai + omzet_qris`), akumulasikan `total_omzet`, simpan ke `omzet_harian` dan `biaya_harian`, serta hitung `hari_ramai` (berapa hari dengan `omzet >= {{batasRamai}}`). Susun dict `rekap_warung` dengan kunci `jumlah_hari`, `total_omzet`, `total_biaya`, `laba_bersih`, `omzet_terendah`, `omzet_tertinggi`, `rata_rata_omzet`, dan `hari_ramai`.",
+  "t0.m05.dyn.note": "Skenario acak ({{seedTag}}) dengan ambang hari ramai Rp {{batasRamai}}.",
+  "t0.m05.dyn.s1.headline": "Rekap kas harian dinamis dan hitung hari ramai ({{seedTag}})",
+  "t0.m05.dyn.s1.why": "Melatih gabungan akumulator, list agregat, dan penghitung ambang dinamis.",
+  "t0.m05.dyn.s1.worked": "Selama loop, tambahkan `hari_ramai` setiap kali `omzet >= {{batasRamai}}`, lalu ringkas semua kunci di luar loop.",
+  "t0.m05.dyn.s1.tok.for": "Mengunjungi setiap baris kas harian pada dataset termutasi.",
+  "t0.m05.dyn.s1.tok.batas": "Ambang omzet hari ramai untuk skenario ini adalah {{batasRamai}}.",
+  "t0.m05.dyn.s1.exec1": "Akumulasi omzet, isi list omzet/biaya, dan cacah hari ramai.",
+  "t0.m05.dyn.s1.exec2": "Susun dict `rekap_warung` berisi 8 metrik ringkasan termasuk `hari_ramai`.",
+  "t0.m05.dyn.s1.pitfall": "Gunakan ambang {{batasRamai}} yang tertulis di instruksi untuk menentukan `hari_ramai`.",
+  "t0.m05.dyn.s1.usecase": "Evaluasi target omzet harian dengan batas target yang berubah per minggu.",
+  "t0.m05.dyn.s1.hint1": "Tambahkan satu pencacah `hari_ramai` selain list `omzet_harian` dan `biaya_harian`.",
+  "t0.m05.dyn.s1.hint2": "Di dalam loop, naikkan pencacah jika omzet >= {{batasRamai}}; di luar loop gunakan `len`, `sum`, `min`, `max`.",
+  "t0.m05.dyn.s1.hint3":
+    "Struktur: for ❬k❭ in ❬kas_harian❭: ❬hitung omzet, akumulasi, append❭; if ❬omzet >= batas❭: ❬hari_ramai += 1❭; lalu buat dict dengan sum/len/min/max.",
+};

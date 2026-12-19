@@ -9,6 +9,7 @@ import {
   MISSIONS,
 } from "./missions";
 import { T1_COPY } from "./missions/t1";
+import { T2_COPY } from "./missions/t2";
 import { BOOTCAMP_TIERS } from "./tiers";
 
 function mergeCopy(
@@ -35,5 +36,5 @@ export const content: CatalogContent = {
   missions: MISSIONS,
   branches: MISSION_BRANCHES,
   dynamicGenerators: DYNAMIC_GENERATORS,
-  copy: mergeCopy(UI_COPY, DIAGNOSTIC_COPY, T0_COPY, T1_COPY),
+  copy: mergeCopy(UI_COPY, DIAGNOSTIC_COPY, T0_COPY, T1_COPY, T2_COPY),
 };

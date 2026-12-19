@@ -20,3 +20,11 @@ export {
   type PythonSessionAction,
   type PythonSessionState,
 } from "./python-session";
+export {
+  buildTutorialPlan,
+  computeShadowOverlay,
+  maskForChallenge,
+  type ShadowOverlayState,
+  type TutorialPlanState,
+  type TutorialStepState,
+} from "./tutorial-plan";

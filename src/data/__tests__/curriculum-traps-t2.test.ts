@@ -95,4 +95,21 @@ describe("Tier 2 Curriculum Traps", () => {
     expect(bad.diagnostics.some((d) => d.code === "D4_BARE_EXCEPT")).toBe(true);
     expect(bad.stars).toBeLessThan(3);
   }, 30_000);
+
+  it("2.7 catches naive dict overwrite failing fanout reconciliation", async () => {
+    const m = catalog.get("t2-27-boss-rekonsiliasi-marketplace")!;
+    await ensureDataset(m.datasetId);
+    const bad = await gradeSubmission(
+      m.gradingSpec,
+      `bank_agg = {m["kode_referensi"].strip().upper(): m["nominal_cair"] for m in mutasi_bank}\norder_codes = set()\ndetail = []\nfor o in sorted(order_marketplace, key=lambda x: x["kode_order"].strip().upper()):\n    kode = o["kode_order"].strip().upper()\n    order_codes.add(kode)\n    harapan = o["nilai_tagihan"] - o["biaya_admin"]\n    if kode not in bank_agg:\n        status, aktual, selisih = "BELUM_CAIR", 0, -harapan\n    else:\n        aktual = bank_agg[kode]\n        selisih = aktual - harapan\n        status = "COCOK" if selisih == 0 else "SELISIH"\n    detail.append({"kode_order": kode, "harapan_cair": harapan, "cair_aktual": aktual, "selisih": selisih, "status": status})\nmutasi_asing = sorted(set(bank_agg.keys()) - order_codes)\nlaporan_rekon = {"detail": detail, "mutasi_asing": mutasi_asing}`,
+      {
+        engine,
+        dataset: catalog.dataset(m.datasetId),
+        seed: "trap-27-fanout-1",
+        attempt: { hintStage: 0, durationMs: 200, attempts: 1 },
+      },
+    );
+    expect(bad.dims.D2.passed).toBe(false);
+    expect(bad.stars).toBeLessThan(2);
+  }, 30_000);
 });

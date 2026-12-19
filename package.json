@@ -10,7 +10,9 @@
     "lint": "eslint --max-warnings=0 .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "prepare:pyodide": "node scripts/prepare-pyodide.mjs",
+    "postinstall": "node scripts/prepare-pyodide.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",

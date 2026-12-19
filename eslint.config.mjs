@@ -18,7 +18,6 @@ const eslintConfig = [
       "build/**",
       "next-env.d.ts",
       ".worktrees/**",
-      "legacy-sql/**",
       "public/pyodide/**",
     ],
   },

@@ -12,9 +12,6 @@ next-env.d.ts
 # Project-local git worktrees
 .worktrees/
 
-# Temporary read-only porting reference (deleted in Task 16)
-legacy-sql/
-
 # Local Pyodide wheel cache & copied static runtime assets
 .cache/
 public/pyodide/

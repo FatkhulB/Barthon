@@ -1,0 +1,281 @@
+import type { LabSpec } from "@/data/types";
+
+export const LABS_COPY: Record<string, string> = {};
+
+function regLab(
+  id: string,
+  title: string,
+  subtitle: string,
+  brief: string,
+): { titleId: string; subtitleId: string; briefId: string } {
+  LABS_COPY[`lab.${id}.t`] = title;
+  LABS_COPY[`lab.${id}.s`] = subtitle;
+  LABS_COPY[`lab.${id}.b`] = brief;
+  return {
+    titleId: `lab.${id}.t`,
+    subtitleId: `lab.${id}.s`,
+    briefId: `lab.${id}.b`,
+  };
+}
+
+export const ANALYTICS_LABS: LabSpec[] = [
+  {
+    id: "ana-1-kategori",
+    slug: "omzet-per-kategori",
+    kind: "analytics",
+    ...regLab("ana-1-kategori", "Omzet & Margin per Kategori", "Ringkasan agregat dasar DataFrame penjualan.", "Kelompokkan `df_penjualan_cabang` per `kategori` untuk melihat total omzet dan rata-rata margin."),
+    datasetId: "branch-sales",
+    analyticsConfig: {
+      sourceVar: "df_penjualan_cabang",
+      rows: ["kategori"],
+      values: [{ fn: "sum", column: "omzet", alias: "total_omzet" }, { fn: "avg", column: "margin", alias: "rata_margin" }],
+      filters: [],
+    },
+    xpReward: 25,
+  },
+  {
+    id: "ana-2-pivot-tgl",
+    slug: "pivot-tanggal-kategori",
+    kind: "analytics",
+    ...regLab("ana-2-pivot-tgl", "Pivot Tanggal × Kategori", "Analisis silang penjualan harian.", "Bentuk pivot table omzet dengan baris `tanggal` dan kolom `kategori`."),
+    datasetId: "branch-sales",
+    analyticsConfig: {
+      sourceVar: "df_penjualan_cabang",
+      rows: ["tanggal"],
+      columns: ["kategori"],
+      values: [{ fn: "sum", column: "omzet", alias: "omzet" }],
+      filters: [],
+    },
+    xpReward: 25,
+  },
+  {
+    id: "ana-3-pct-total",
+    slug: "kontribusi-persen-cabang",
+    kind: "analytics",
+    ...regLab("ana-3-pct-total", "Kontribusi % per Cabang", "Porsi omzet masing-masing cabang.", "Hitung porsi omzet tiap `cabang_id` terhadap total nasional (`pct_of_total`)."),
+    datasetId: "branch-sales",
+    analyticsConfig: {
+      sourceVar: "df_penjualan_cabang",
+      rows: ["cabang_id"],
+      values: [{ fn: "sum", column: "omzet", alias: "porsi_pct", showAs: "pct_of_total" }],
+      filters: [],
+    },
+    xpReward: 25,
+  },
+  {
+    id: "ana-4-rank-cabang",
+    slug: "ranking-cabang",
+    kind: "analytics",
+    ...regLab("ana-4-rank-cabang", "Ranking Margin Cabang", "Peringkat densitas performa cabang.", "Beri ranking cabang berdasarkan total margin (`rank`)."),
+    datasetId: "branch-sales",
+    analyticsConfig: {
+      sourceVar: "df_penjualan_cabang",
+      rows: ["cabang_id"],
+      values: [{ fn: "sum", column: "margin", alias: "rank_margin", showAs: "rank" }],
+      filters: [],
+    },
+    xpReward: 25,
+  },
+  {
+    id: "ana-5-running-tgl",
+    slug: "akumulasi-harian",
+    kind: "analytics",
+    ...regLab("ana-5-running-tgl", "Akumulasi Omzet Harian", "Kurva running total dari hari ke hari.", "Tampilkan akumulasi berjalan omzet berdasarkan `tanggal` (`running_total`)."),
+    datasetId: "branch-sales",
+    analyticsConfig: {
+      sourceVar: "df_penjualan_cabang",
+      rows: ["tanggal"],
+      values: [{ fn: "sum", column: "omzet", alias: "omzet_kumulatif", showAs: "running_total" }],
+      filters: [],
+    },
+    xpReward: 25,
+  },
+  {
+    id: "ana-6-filter-minuman",
+    slug: "filter-kategori-minuman",
+    kind: "analytics",
+    ...regLab("ana-6-filter-minuman", "Filter Kategori Minuman", "Agregasi khusus lini Minuman.", "Saring baris `kategori == 'Minuman'` lalu hitung jumlah transaksi dan total omzet per cabang."),
+    datasetId: "branch-sales",
+    analyticsConfig: {
+      sourceVar: "df_penjualan_cabang",
+      rows: ["cabang_id"],
+      values: [{ fn: "count", column: "id", alias: "jumlah_tx" }, { fn: "sum", column: "omzet", alias: "total_omzet" }],
+      filters: [{ column: "kategori", op: "=", value: "Minuman" }],
+    },
+    xpReward: 25,
+  },
+];
+
+export const ETL_LABS: LabSpec[] = [
+  {
+    id: "etl-1-clean-sales",
+    slug: "etl-clean-sales",
+    kind: "etl",
+    ...regLab("etl-1-clean-sales", "ETL Pembersihan Penjualan Cabang", "Strip teks, isi null, lalu agregasi kategori.", "Jalankan langkah ETL bersih dan uji ulang otomatis pada data Bulan-2."),
+    datasetId: "branch-sales",
+    etlSource: "df_penjualan_cabang",
+    etlSteps: [
+      { id: "s1", type: "strip_whitespace", columns: ["kategori", "catatan"] },
+      { id: "s2", type: "fill_missing", column: "catatan", strategy: "value", value: "Tanpa Catatan" },
+      { id: "s3", type: "groupby_agg", groupBy: ["kategori"], aggregates: [{ fn: "sum", column: "omzet", alias: "total_omzet" }] },
+    ],
+    month2SetupCode: `df_penjualan_cabang = pd.concat([df_penjualan_cabang, pd.DataFrame([{"id": 9, "cabang_id": 1, "tanggal": "2026-11-01", "kategori": "  Minuman ", "omzet": 55000000, "margin": 27500000, "catatan": None}])], ignore_index=True)`,
+    xpReward: 25,
+  },
+  {
+    id: "etl-2-dedup-cabang",
+    slug: "etl-dedup-merge",
+    kind: "etl",
+    ...regLab("etl-2-dedup-merge", "ETL Deduplikasi & Merge Wilayah", "Buang duplikat cabang lalu perkaya dengan wilayah.", "Uji ketahanan merge `many_to_one` saat Bulan-2 datang."),
+    datasetId: "branch-sales",
+    etlSource: "df_penjualan_cabang",
+    etlSteps: [
+      { id: "s1", type: "drop_duplicates", subset: ["id"], keep: "first" },
+      { id: "s2", type: "merge_lookup", rightVar: "df_cabang", leftOn: "cabang_id", rightOn: "id", how: "left", validate: "many_to_one", suffixes: ["", "_cab"] },
+      { id: "s3", type: "sort_values", by: [{ column: "omzet", dir: "desc" }] },
+    ],
+    month2SetupCode: `df_penjualan_cabang = pd.concat([df_penjualan_cabang, df_penjualan_cabang.iloc[[0]].copy()], ignore_index=True)`,
+    xpReward: 25,
+  },
+  {
+    id: "etl-3-filter-high",
+    slug: "etl-filter-omzet-tinggi",
+    kind: "etl",
+    ...regLab("etl-3-filter-high", "ETL Filter Transaksi Bernilai Tinggi", "Saring omzet >= 35 juta lalu urutkan.", "Cocok untuk feed laporan harian manajemen."),
+    datasetId: "branch-sales",
+    etlSource: "df_penjualan_cabang",
+    etlSteps: [
+      { id: "s1", type: "filter_rows", column: "omzet", op: ">=", value: 35000000 },
+      { id: "s2", type: "groupby_agg", groupBy: ["cabang_id"], aggregates: [{ fn: "sum", column: "margin", alias: "total_margin" }, { fn: "count", column: "*", alias: "jumlah_tx" }] },
+      { id: "s3", type: "sort_values", by: [{ column: "total_margin", dir: "desc" }] },
+    ],
+    month2SetupCode: `df_penjualan_cabang = pd.concat([df_penjualan_cabang, pd.DataFrame([{"id": 10, "cabang_id": 2, "tanggal": "2026-11-02", "kategori": "Makanan", "omzet": 60000000, "margin": 24000000, "catatan": "Event Besar"}])], ignore_index=True)`,
+    xpReward: 25,
+  },
+  {
+    id: "etl-4-replace-cat",
+    slug: "etl-normalisasi-kategori",
+    kind: "etl",
+    ...regLab("etl-4-replace-cat", "ETL Normalisasi Label & Ringkas", "Seragamkan label kategori lalu hitung total omzet.", "Time-travel tiap langkah Applied Steps."),
+    datasetId: "branch-sales",
+    etlSource: "df_penjualan_cabang",
+    etlSteps: [
+      { id: "s1", type: "strip_whitespace", columns: ["kategori"] },
+      { id: "s2", type: "replace_values", column: "kategori", find: "Snack", replace: "Camilan", mode: "exact" },
+      { id: "s3", type: "groupby_agg", groupBy: ["kategori"], aggregates: [{ fn: "sum", column: "omzet", alias: "omzet_kategori" }] },
+    ],
+    month2SetupCode: `df_penjualan_cabang = pd.concat([df_penjualan_cabang, pd.DataFrame([{"id": 11, "cabang_id": 3, "tanggal": "2026-11-03", "kategori": "Snack", "omzet": 22000000, "margin": 11000000, "catatan": "Baru"}])], ignore_index=True)`,
+    xpReward: 25,
+  },
+];
+
+export const ENGINE_LABS: LabSpec[] = [
+  {
+    id: "eng-heap-1",
+    slug: "heap-direct-alias",
+    kind: "engine",
+    engineSubtype: "heap",
+    ...regLab("eng-heap-1", "Heap Lab: Aliasing Langsung", "Visualisasikan dua nama variabel menunjuk id() sama.", "Amati efek `b = a` saat `b.append(4)` dijalankan."),
+    datasetId: "warung-kas",
+    heapCode: "a = [1, 2, 3]\nb = a\nb.append(4)",
+    xpReward: 25,
+  },
+  {
+    id: "eng-heap-2",
+    slug: "heap-shallow-copy",
+    kind: "engine",
+    engineSubtype: "heap",
+    ...regLab("eng-heap-2", "Heap Lab: Shallow Copy Trap", "Deteksi aliasing bersarang pada list of dict.", "Lihat mengapa `b = a.copy()` masih berbagi objek `dict` di dalam."),
+    datasetId: "warung-kas",
+    heapCode: 'a = [{"harga": 8000}]\nb = a.copy()\nb[0]["harga"] = 9000',
+    xpReward: 25,
+  },
+  {
+    id: "eng-heap-3",
+    slug: "heap-deepcopy",
+    kind: "engine",
+    engineSubtype: "heap",
+    ...regLab("eng-heap-3", "Heap Lab: Deep Copy Isolation", "Pastikan copy.deepcopy memutus seluruh referensi.", "Bandingkan `id()` sebelum dan sesudah `deepcopy`."),
+    datasetId: "warung-kas",
+    heapCode: 'import copy\na = [{"harga": 8000}]\nb = copy.deepcopy(a)\nb[0]["harga"] = 9000',
+    xpReward: 25,
+  },
+  {
+    id: "eng-dbg-1",
+    slug: "debug-loop-accum",
+    kind: "engine",
+    engineSubtype: "debugger",
+    ...regLab("eng-dbg-1", "Step Debugger: Loop Akumulator", "Telusuri perubahan `total` baris per baris.", "Amati `locals` di tiap langkah `sys.settrace`."),
+    datasetId: "warung-kas",
+    debugCode: "total = 0\nfor x in [10, 20, 30]:\n    total += x",
+    xpReward: 25,
+  },
+  {
+    id: "eng-dbg-2",
+    slug: "debug-exception-catch",
+    kind: "engine",
+    engineSubtype: "debugger",
+    ...regLab("eng-dbg-2", "Step Debugger: Exception Forensics", "Lacak baris pemicu ZeroDivisionError yang tertangkap.", "Lihat event `exception` tertangkap `try/except`."),
+    datasetId: "warung-kas",
+    debugCode: "def bagi(a, b):\n    try:\n        return a / b\n    except ZeroDivisionError:\n        return None\nhasil = bagi(10, 0)",
+    xpReward: 25,
+  },
+  {
+    id: "eng-dbg-3",
+    slug: "debug-recursion",
+    kind: "engine",
+    engineSubtype: "debugger",
+    ...regLab("eng-dbg-3", "Step Debugger: Call Stack Rekursi", "Amati tumpukan frame saat fungsi memanggil dirinya sendiri.", "Lihat `scopeName` dan nilai `n` pada tiap call frame."),
+    datasetId: "org-hierarchy",
+    debugCode: "def faktorial(n):\n    if n <= 1:\n        return 1\n    return n * faktorial(n - 1)\nhasil = faktorial(4)",
+    xpReward: 25,
+  },
+  {
+    id: "eng-bigo-1",
+    slug: "bigo-nested-vs-set",
+    kind: "engine",
+    ...regLab("eng-bigo-1", "Big-O Lab: Nested Loop vs Set", "Bandingkan pertumbuhan O(n²) vs O(n).", "Ukur speedup pencarian irisan pada dua ukuran input."),
+    datasetId: "warung-kas",
+    benchmarkConfig: {
+      setup: "a = list(range(n))\nb = list(range(n, 2 * n))",
+      slowCode: "found = any(x == y for x in a for y in b)",
+      fastCode: "found = not set(a).isdisjoint(b)",
+      sizes: [40, 160],
+    },
+    xpReward: 25,
+  },
+  {
+    id: "eng-sens-1",
+    slug: "sensitivity-kpr",
+    kind: "engine",
+    ...regLab("eng-sens-1", "Sensitivity Heatmap: Bunga × Tenor KPR", "Peta panas 2D cicilan KPR untuk pokok Rp 500 juta.", "Eksplorasi tabel numerik aksesibel & heatmap visual."),
+    datasetId: "kpr-finance",
+    sensitivityConfig: {
+      rowParam: "rate",
+      colParam: "years",
+      rowValues: [0.06, 0.08, 0.10],
+      colValues: [10, 15, 20],
+      constants: { pokok: 500_000_000 },
+      formulaExpr: "np.round(pokok * ((rate/12) * (1 + rate/12)**(years*12)) / ((1 + rate/12)**(years*12) - 1), 0)",
+    },
+    xpReward: 25,
+  },
+  {
+    id: "eng-sens-2",
+    slug: "sensitivity-profit",
+    kind: "engine",
+    ...regLab("eng-sens-2", "Sensitivity Heatmap: Harga × Volume", "Analisis margin skenario laba produk UMKM.", "Bandingkan kombinasi harga jual vs target penjualan bulanan."),
+    datasetId: "warung-kas",
+    sensitivityConfig: {
+      rowParam: "harga",
+      colParam: "qty",
+      rowValues: [12000, 15000, 18000],
+      colValues: [100, 200, 300],
+      constants: { biaya: 8000 },
+      formulaExpr: "(harga - biaya) * qty",
+    },
+    xpReward: 25,
+  },
+];
+
+export const ALL_LABS: LabSpec[] = [...ANALYTICS_LABS, ...ETL_LABS, ...ENGINE_LABS];

@@ -6,7 +6,7 @@ export default defineConfig({
     environment: "node",
     testTimeout: 30_000,
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
-    exclude: ["node_modules", ".worktrees/**", "legacy-sql/**"],
+    exclude: ["node_modules", ".worktrees/**"],
   },
   resolve: {
     alias: {

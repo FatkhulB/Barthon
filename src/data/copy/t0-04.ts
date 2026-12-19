@@ -1,0 +1,125 @@
+export const T0_04_COPY: Record<string, string> = {
+  "t0.m04.title": "Percabangan if / elif / else & Logika Boolean",
+  "t0.m04.subtitle":
+    "Gunakan operator perbandingan dan and / or / not untuk menentukan kelayakan promo serta status stok produk warung.",
+  "t0.m04.brief":
+    "Ambil `p = produk_warung[0]`. Tentukan `layak_promo`: produk berkategori Minuman **atau** Snack, **dan** stok minimal 50, **dan** masih aktif. Lalu tentukan `status_stok` dengan urutan prioritas: tidak aktif → `\"NONAKTIF\"`, stok 0 → `\"HABIS\"`, stok di bawah 20 → `\"MENIPIS\"`, selain itu → `\"AMAN\"`. Simpan keduanya ke dict `hasil` dengan kunci `layak_promo` dan `status_stok`.",
+  "t0.m04.deep.concept":
+    "Percabangan membuat program memilih jalur berdasarkan kondisi bernilai `bool`. CPython mengevaluasi `if` dari atas ke bawah dan berhenti pada kondisi pertama yang `True` — sisanya dilewati. Operator `and`, `or`, `not` menggabungkan beberapa kondisi; urutan prioritasnya adalah `not` → `and` → `or`, sehingga tanda kurung wajib dipakai saat `or` harus dihitung lebih dulu.",
+  "t0.m04.deep.mathTitle": "Aljabar Boolean & Prioritas Operator Logika",
+  "t0.m04.deep.var.ab": "Dua kondisi kategori; cukup salah satu benar, sehingga digabung dengan `or` di dalam kurung.",
+  "t0.m04.deep.var.c": "Syarat stok berlebih (minimal 50 unit) agar promo cuci gudang masuk akal.",
+  "t0.m04.deep.var.d": "Status aktif produk bertipe `bool`; produk nonaktif tidak boleh dipromosikan.",
+  "t0.m04.deep.worked":
+    "Kopi Tubruk: kategori Minuman (A = True), stok 45 (C = False), aktif (D = True). Versi benar: (True ∨ False) ∧ False ∧ True = False. Versi tanpa kurung: True ∨ (False ∧ False ∧ True) = True — promo salah diberikan! Status stok: aktif, stok bukan 0, dan 45 ≥ 20 sehingga AMAN.",
+  "t0.m04.deep.syn.compare": "Operator perbandingan menghasilkan nilai `bool` (`True`/`False`) dari dua nilai.",
+  "t0.m04.deep.syn.bool": "`not` membalik nilai, `and` butuh semua benar, `or` cukup satu benar; prioritas: not → and → or.",
+  "t0.m04.deep.syn.branch": "Blok berindentasi 4 spasi; hanya cabang pertama yang kondisinya `True` yang dijalankan.",
+  "t0.m04.deep.exec1": "CPython menghitung isi kurung `(A or B)` terlebih dahulu, lalu menggabungkannya dengan `and`.",
+  "t0.m04.deep.exec2": "Rantai `if/elif` diperiksa berurutan: begitu satu kondisi `True`, `status_stok` diisi dan cabang lain dilewati.",
+  "t0.m04.deep.exec3": "Dict `hasil` dibuat dari nilai `bool` dan `str` yang sudah ditentukan.",
+  "t0.m04.deep.whyReason":
+    "Aturan bisnis (promo, diskon, kelayakan) hampir selalu berupa gabungan kondisi. Salah prioritas operator membuat aturan diam-diam keliru tanpa error apa pun.",
+  "t0.m04.deep.badLabel": "Menggabungkan or dan and tanpa tanda kurung",
+  "t0.m04.deep.goodLabel": "Mengelompokkan kondisi or di dalam kurung",
+  "t0.m04.deep.verdict":
+    "Tanpa kurung, `and` diikat lebih dulu sehingga semua Minuman lolos promo apa pun stoknya. Tanda kurung membuat niat aturan eksplisit dan benar.",
+  "t0.m04.deep.uc1": "Menentukan produk yang layak masuk promo cuci gudang akhir pekan.",
+  "t0.m04.deep.uc2": "Memberi label status stok otomatis di layar kasir sebelum restock.",
+  "t0.m04.deep.pitfall":
+    "Urutan `elif` itu penting: jika `stok < 20` diperiksa sebelum `stok == 0`, produk habis akan salah dilabeli MENIPIS.",
+
+  "t0.m04.s1.headline": "Tentukan layak_promo dan status_stok untuk produk_warung[0]",
+  "t0.m04.s1.why": "Mengubah aturan bisnis warung menjadi kondisi Python yang bisa diuji otomatis.",
+  "t0.m04.s1.worked": "Kopi Tubruk (Minuman, stok 45, aktif) menghasilkan layak_promo = False dan status_stok = AMAN.",
+  "t0.m04.s1.tok.paren": "Tanda kurung memaksa kondisi `or` dihitung sebelum digabung dengan `and`.",
+  "t0.m04.s1.tok.bool": "`and` mensyaratkan semua kondisi benar; `not` membalik nilai bool.",
+  "t0.m04.s1.tok.branch": "Rantai `if/elif/else` memilih tepat satu cabang dari atas ke bawah.",
+  "t0.m04.s1.exec1": "Hitung `layak_promo` dari kategori, stok, dan status aktif.",
+  "t0.m04.s1.exec2": "Periksa status berurutan: NONAKTIF, HABIS, MENIPIS, lalu AMAN.",
+  "t0.m04.s1.pitfall": "Jangan lupa tanda kurung di sekitar kondisi kategori yang memakai `or`.",
+  "t0.m04.s1.usecase": "Badge promo dan status stok otomatis di katalog POS warung.",
+  "t0.m04.s1.hint1": "Pisahkan dulu dua pertanyaan: apakah layak promo, dan apa status stoknya.",
+  "t0.m04.s1.hint2": "Ingat prioritas: `not` → `and` → `or`. Kelompokkan pilihan kategori dengan kurung, dan periksa kondisi NONAKTIF paling awal.",
+  "t0.m04.s1.hint3":
+    'Struktur: layak_promo = (❬kategori A❭ or ❬kategori B❭) and ❬syarat stok❭ and ❬aktif❭; if not ❬aktif❭: ... elif ❬stok habis❭: ... elif ❬stok tipis❭: ... else: ...',
+
+  "t0.m04.b1.note": "Dasar: gabungan kondisi or/and dengan kurung dan rantai elif untuk status stok.",
+
+  "t0.m04.b2.title": "Klasifikasi Hari Ramai, Normal & Sepi",
+  "t0.m04.b2.subtitle": "Beri label kategori hari dari total omzet kas_harian[0] dan cek dominasi QRIS.",
+  "t0.m04.b2.brief":
+    "Ambil `k = kas_harian[0]` dan hitung `total_omzet` (tunai + QRIS). Tentukan `kategori_hari`: minimal 1.000.000 → `\"RAMAI\"`, minimal 800.000 → `\"NORMAL\"`, selain itu → `\"SEPI\"`. Hitung juga `qris_dominan` (apakah omzet QRIS lebih besar dari tunai). Simpan ke dict `evaluasi_kas` dengan kunci `tanggal`, `kategori_hari`, dan `qris_dominan`.",
+  "t0.m04.b2.note": "Variasi: ambang batas bertingkat dari angka terbesar ke terkecil pada omzet harian.",
+  "t0.m04.b2.s1.headline": "Susun evaluasi_kas dengan kategori hari dan dominasi QRIS",
+  "t0.m04.b2.s1.why": "Pemilik warung bisa langsung melihat hari mana yang ramai tanpa membaca angka mentah.",
+  "t0.m04.b2.s1.worked": "Tanggal 1 November: 450.000 + 350.000 = 800.000 → NORMAL; QRIS 350.000 tidak lebih besar dari tunai 450.000 → False.",
+  "t0.m04.b2.s1.tok.gte": "`>=` bernilai True jika sisi kiri lebih besar atau sama dengan sisi kanan.",
+  "t0.m04.b2.s1.tok.elif": "`elif` hanya diperiksa jika semua kondisi sebelumnya False.",
+  "t0.m04.b2.s1.tok.gt": "Hasil perbandingan `>` langsung bisa disimpan sebagai variabel bool.",
+  "t0.m04.b2.s1.exec1": "Jumlahkan omzet tunai dan QRIS menjadi total_omzet.",
+  "t0.m04.b2.s1.exec2": "Periksa ambang dari yang terbesar, lalu bandingkan kanal pembayaran.",
+  "t0.m04.b2.s1.pitfall": "Periksa ambang terbesar dulu; jika 800.000 diperiksa duluan, hari RAMAI ikut terlabel NORMAL.",
+  "t0.m04.b2.s1.usecase": "Laporan mingguan pola keramaian warung untuk menyusun jadwal kasir.",
+  "t0.m04.b2.s1.hint1": "Hitung total omzet dulu, baru tentukan kategorinya.",
+  "t0.m04.b2.s1.hint2": "Urutkan kondisi dari ambang tertinggi ke terendah; perbandingan `>` bisa langsung disimpan ke variabel.",
+  "t0.m04.b2.s1.hint3":
+    "Struktur: if ❬total❭ >= ❬ambang tinggi❭: ... elif ❬total❭ >= ❬ambang sedang❭: ... else: ...; ❬qris_dominan❭ = ❬qris❭ > ❬tunai❭",
+
+  "t0.m04.b3.title": "Diskon Bertingkat Pesanan Kafe",
+  "t0.m04.b3.subtitle": "Tentukan persentase diskon dari status, subtotal, dan jumlah item pesanan_kafe[0].",
+  "t0.m04.b3.brief":
+    "Ambil `o = pesanan_kafe[0]` dan hitung `subtotal` (`qty * harga_satuan`). Tentukan `diskon_pct`: status bukan `\"Lunas\"` → 0, subtotal minimal 150.000 → 15, subtotal minimal 75.000 **atau** qty minimal 5 → 10, selain itu → 0. Hitung `total_bayar = subtotal - subtotal * diskon_pct // 100`. Simpan ke dict `tagihan` dengan kunci `kode`, `diskon_pct`, dan `total_bayar`.",
+  "t0.m04.b3.note": "Kompleks: rantai elif berprioritas dengan pengecualian status batal dan kondisi or.",
+  "t0.m04.b3.s1.headline": "Hitung diskon_pct dan total_bayar untuk pesanan_kafe[0]",
+  "t0.m04.b3.s1.why": "Aturan promo kafe sering bertingkat; urutan pengecekan menentukan diskon yang adil.",
+  "t0.m04.b3.s1.worked": "ORD-001: 4 × 25.000 = 100.000, status Lunas, di bawah 150.000 tetapi ≥ 75.000 → diskon 10%, total_bayar = 90.000.",
+  "t0.m04.b3.s1.tok.neq": "`!=` bernilai True jika dua nilai berbeda, cocok untuk menyaring pesanan batal.",
+  "t0.m04.b3.s1.tok.or": "`or` meloloskan pesanan jika salah satu syarat (nominal atau jumlah item) terpenuhi.",
+  "t0.m04.b3.s1.tok.floordiv": "`//` menjaga potongan tetap bilangan bulat Rupiah.",
+  "t0.m04.b3.s1.exec1": "Hitung subtotal dan tolak diskon untuk pesanan yang tidak lunas.",
+  "t0.m04.b3.s1.exec2": "Periksa tingkat diskon tertinggi dulu, lalu hitung total_bayar.",
+  "t0.m04.b3.s1.pitfall": "Pemeriksaan status batal harus paling awal agar pesanan batal tidak pernah mendapat diskon.",
+  "t0.m04.b3.s1.usecase": "Mesin kasir kafe menghitung promo otomatis saat struk dicetak.",
+  "t0.m04.b3.s1.hint1": "Mulai dari pengecualian (pesanan tidak lunas), baru tingkat diskon.",
+  "t0.m04.b3.s1.hint2": "Tingkat 15% diperiksa sebelum 10%; syarat 10% memakai `or` antara subtotal dan qty.",
+  "t0.m04.b3.s1.hint3":
+    "Struktur: if ❬status bukan lunas❭: ... elif ❬subtotal besar❭: ... elif ❬subtotal sedang❭ or ❬qty banyak❭: ... else: ...; ❬total❭ = ❬subtotal❭ - ❬potongan❭",
+
+  "t0.m04.b4.title": "Mesin Keputusan Restock SKU Retail",
+  "t0.m04.b4.subtitle": "Gabungkan not, and, dan rantai elif berprioritas untuk merekomendasikan aksi pada sku_retail[0].",
+  "t0.m04.b4.brief":
+    "Ambil `s = sku_retail[0]`. Hitung `margin_pct = (harga_jual - harga_beli) * 100 // harga_jual` dan `perlu_restock` (tidak diarsipkan **dan** stok di bawah 10). Tentukan `rekomendasi`: diarsipkan → `\"HAPUS_DARI_KATALOG\"`, perlu restock dan margin minimal 30 → `\"RESTOCK_PRIORITAS\"`, perlu restock → `\"RESTOCK_BIASA\"`, margin di bawah 20 → `\"EVALUASI_HARGA\"`, selain itu → `\"PERTAHANKAN\"`. Simpan ke dict `keputusan_sku` dengan kunci `sku`, `margin_pct`, `perlu_restock`, dan `rekomendasi`.",
+  "t0.m04.b4.note": "Mastery: lima cabang berprioritas yang memakai ulang variabel bool hasil not/and.",
+  "t0.m04.b4.s1.headline": "Bangun keputusan_sku dengan rekomendasi berprioritas",
+  "t0.m04.b4.s1.why": "Tim pembelian butuh satu rekomendasi jelas per SKU, bukan sekumpulan kondisi terpisah.",
+  "t0.m04.b4.s1.worked": "ELK-101: margin (550.000 - 360.000) × 100 // 550.000 = 34, stok 8 dan tidak diarsipkan → perlu_restock True → RESTOCK_PRIORITAS.",
+  "t0.m04.b4.s1.tok.notand": "`not` dihitung sebelum `and`, sehingga artinya (tidak diarsipkan) dan (stok tipis).",
+  "t0.m04.b4.s1.tok.order": "Cabang yang lebih spesifik (restock + margin tinggi) harus berada di atas cabang umum.",
+  "t0.m04.b4.s1.exec1": "Hitung margin_pct dan variabel bantu perlu_restock.",
+  "t0.m04.b4.s1.exec2": "Telusuri rantai elif dari prioritas tertinggi hingga cabang else.",
+  "t0.m04.b4.s1.pitfall": "Jika cabang `perlu_restock` saja diletakkan di atas, RESTOCK_PRIORITAS tidak akan pernah tercapai.",
+  "t0.m04.b4.s1.usecase": "Daftar belanja otomatis tim purchasing setiap Senin pagi.",
+  "t0.m04.b4.s1.hint1": "Simpan kondisi yang dipakai berulang (perlu restock) ke variabel bool terlebih dahulu.",
+  "t0.m04.b4.s1.hint2": "Urutkan cabang dari paling spesifik ke paling umum; arsip selalu diperiksa pertama.",
+  "t0.m04.b4.s1.hint3":
+    "Struktur: ❬perlu_restock❭ = not ❬arsip❭ and ❬stok tipis❭; if ❬arsip❭: ... elif ❬perlu_restock❭ and ❬margin tinggi❭: ... elif ❬perlu_restock❭: ... elif ❬margin rendah❭: ... else: ...",
+
+  "t0.m04.dyn.title": "Promo & Status Stok (Dinamis #{{seedTag}})",
+  "t0.m04.dyn.brief":
+    "Dataset warung diacak ({{seedTag}}). Ambil `p = produk_warung[{{idx}}]`. `layak_promo` bernilai benar jika kategori Minuman atau Snack, stok minimal {{batas}}, dan produk aktif. Tentukan `status_stok` (NONAKTIF → HABIS → MENIPIS di bawah 20 → AMAN) lalu simpan ke dict `hasil`.",
+  "t0.m04.dyn.note": "Skenario acak ({{seedTag}}) pada produk indeks {{idx}} dengan ambang promo stok {{batas}}.",
+  "t0.m04.dyn.s1.headline": "Tentukan promo & status stok produk_warung[{{idx}}] ({{seedTag}})",
+  "t0.m04.dyn.s1.why": "Melatih prioritas operator logika pada data dan ambang batas yang berubah.",
+  "t0.m04.dyn.s1.worked": "Baca kategori, stok, dan status aktif produk indeks {{idx}}, lalu bandingkan stok dengan ambang {{batas}}.",
+  "t0.m04.dyn.s1.tok.batas": "Ambang stok promo pada skenario ini adalah {{batas}} unit.",
+  "t0.m04.dyn.s1.tok.paren": "Kurung memastikan pilihan kategori dihitung sebelum syarat stok dan aktif.",
+  "t0.m04.dyn.s1.exec1": "Ambil dict produk pada indeks {{idx}} dan hitung layak_promo.",
+  "t0.m04.dyn.s1.exec2": "Tentukan status_stok berurutan dan susun dict `hasil`.",
+  "t0.m04.dyn.s1.pitfall": "Gunakan ambang {{batas}} dari soal, bukan angka dari misi sebelumnya.",
+  "t0.m04.dyn.s1.usecase": "Simulasi aturan promo mingguan yang ambangnya berubah-ubah.",
+  "t0.m04.dyn.s1.hint1": "Ambil produk pada indeks {{idx}} dari `produk_warung`.",
+  "t0.m04.dyn.s1.hint2": "Bungkus kondisi kategori dengan kurung, lalu gabungkan dengan syarat stok minimal {{batas}} dan status aktif.",
+  "t0.m04.dyn.s1.hint3":
+    "Struktur: ❬layak_promo❭ = (❬kategori A❭ or ❬kategori B❭) and ❬stok❭ >= {{batas}} and ❬aktif❭; if not ❬aktif❭: ... elif ...: ... else: ...",
+};

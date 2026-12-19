@@ -16,12 +16,12 @@ export const LEVEL_LADDER_MILESTONES: Array<{
   minXp: number;
   badgeLabel: string;
 }> = [
-  { minLevel: 1, title: "Row Rookie", minXp: 0, badgeLabel: "Dasar SELECT & Filter" },
-  { minLevel: 5, title: "Query Runner", minXp: xpForLevel(5), badgeLabel: "Agregasi & JOIN" },
-  { minLevel: 10, title: "Join Crafter", minXp: xpForLevel(10), badgeLabel: "CTE & Subquery" },
-  { minLevel: 15, title: "Window Pro", minXp: xpForLevel(15), badgeLabel: "Window & Analytics" },
-  { minLevel: 20, title: "Data Alchemist", minXp: xpForLevel(20), badgeLabel: "JSONB, ETL & Recursive" },
-  { minLevel: 30, title: "Barthon Architect", minXp: xpForLevel(30), badgeLabel: "Index, MVCC & RLS" },
+  { minLevel: 1, title: "Script Rookie", minXp: 0, badgeLabel: "Dasar Variabel & Alur" },
+  { minLevel: 5, title: "Loop Runner", minXp: xpForLevel(5), badgeLabel: "Koleksi & Fungsi" },
+  { minLevel: 10, title: "Dict Crafter", minXp: xpForLevel(10), badgeLabel: "Komprehensi & Regex" },
+  { minLevel: 15, title: "Pandas Pro", minXp: xpForLevel(15), badgeLabel: "DataFrame & Analytics" },
+  { minLevel: 20, title: "Pipeline Alchemist", minXp: xpForLevel(20), badgeLabel: "Generator, Dataclass & ETL" },
+  { minLevel: 30, title: "Barthon Architect", minXp: xpForLevel(30), badgeLabel: "OOP, NumPy & Optimasi" },
 ];
 
 export function filterOptedInLeaderboardRows(

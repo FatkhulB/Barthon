@@ -22,10 +22,11 @@ function makeMission(id: string, isBoss = false, tier: 0 | 1 | 2 = 0): MissionSp
     datasetId: "warung-kas",
     isBoss,
     estimatedMinutes: 5,
-    tags: ["sql"],
+    tags: ["python"],
     starterCode: "x = 1",
     gradingSpec: {
       referenceCode: "x = 1",
+      checkTarget: { kind: "variable", name: "x" },
       expectedOrderMatters: false,
       requiredConstructs: [],
       forbiddenConstructs: [],
@@ -41,18 +42,18 @@ function makeMission(id: string, isBoss = false, tier: 0 | 1 | 2 = 0): MissionSp
         variables: [],
         workedExampleId: "mw",
       },
-      sqlMapping: {
+      pythonMapping: {
         patternCode: "x = 1",
-        clauseBreakdown: [],
+        syntaxBreakdown: [],
         stepByStepExecutionId: [],
       },
       whyUseThis: {
         reasonId: "wr",
         comparison: {
           badWayLabelId: "bl",
-          badWayExample: "SELECT *",
+          badWayExample: "x = 0",
           goodWayLabelId: "gl",
-          goodWayExample: "SELECT id",
+          goodWayExample: "x = 1",
           verdictId: "v",
         },
         realWorldUseCasesId: [],
@@ -61,12 +62,12 @@ function makeMission(id: string, isBoss = false, tier: 0 | 1 | 2 = 0): MissionSp
     },
     conceptKeys: [`concept:${id}`],
     skillWeights: {
-      querying: 1,
+      corePython: 1,
       dataCleaning: 0,
-      joinsAnalytics: 0,
-      modelingPerformance: 0,
+      pandasAnalytics: 0,
+      architecturePerformance: 0,
       speedShortcuts: 0,
-      automation: 0,
+      automationEtl: 0,
     },
   };
 }

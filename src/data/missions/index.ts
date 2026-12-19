@@ -31,6 +31,7 @@ import {
 import { T1_BRANCHES, T1_DYNAMIC, T1_MISSIONS } from "./t1";
 import { T2_BRANCHES, T2_DYNAMIC, T2_MISSIONS } from "./t2";
 import { T3_BRANCHES, T3_DYNAMIC, T3_MISSIONS } from "./t3";
+import { T4_BRANCHES, T4_DYNAMIC, T4_MISSIONS } from "./t4";
 
 export const MISSIONS: MissionSpec[] = [
   mission01VariabelAritmetika,
@@ -41,6 +42,7 @@ export const MISSIONS: MissionSpec[] = [
   ...T1_MISSIONS,
   ...T2_MISSIONS,
   ...T3_MISSIONS,
+  ...T4_MISSIONS,
 ];
 
 export const MISSION_BRANCHES: MissionBranchSpec[] = [
@@ -52,6 +54,7 @@ export const MISSION_BRANCHES: MissionBranchSpec[] = [
   ...T1_BRANCHES,
   ...T2_BRANCHES,
   ...T3_BRANCHES,
+  ...T4_BRANCHES,
 ];
 
 export const DYNAMIC_GENERATORS: Record<string, DynamicMissionGenerator> = {
@@ -63,4 +66,5 @@ export const DYNAMIC_GENERATORS: Record<string, DynamicMissionGenerator> = {
   ...T1_DYNAMIC,
   ...T2_DYNAMIC,
   ...T3_DYNAMIC,
+  ...T4_DYNAMIC,
 };

@@ -28,6 +28,7 @@ import {
   generateDynamic05,
   mission05Branches,
 } from "./t0/05-loop-rekap-warung.branches";
+import { T1_BRANCHES, T1_DYNAMIC, T1_MISSIONS } from "./t1";
 
 export const MISSIONS: MissionSpec[] = [
   mission01VariabelAritmetika,
@@ -35,6 +36,7 @@ export const MISSIONS: MissionSpec[] = [
   mission03TeksFstring,
   mission04IfElifLogika,
   mission05LoopRekapWarung,
+  ...T1_MISSIONS,
 ];
 
 export const MISSION_BRANCHES: MissionBranchSpec[] = [
@@ -43,6 +45,7 @@ export const MISSION_BRANCHES: MissionBranchSpec[] = [
   ...mission03Branches,
   ...mission04Branches,
   ...mission05Branches,
+  ...T1_BRANCHES,
 ];
 
 export const DYNAMIC_GENERATORS: Record<string, DynamicMissionGenerator> = {
@@ -51,4 +54,5 @@ export const DYNAMIC_GENERATORS: Record<string, DynamicMissionGenerator> = {
   [mission03TeksFstring.id]: generateDynamic03,
   [mission04IfElifLogika.id]: generateDynamic04,
   [mission05LoopRekapWarung.id]: generateDynamic05,
+  ...T1_DYNAMIC,
 };

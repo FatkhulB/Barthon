@@ -1,4 +1,5 @@
 import type { CatalogContent } from "@/data/types";
+import { createCatalog } from "@/lib/catalog";
 import { CAPSTONE_COPY, CAPSTONES } from "./capstones";
 import { CAREER_COPY, CAREER_LABS } from "./career-labs";
 import { CLINIC_CASES, CLINIC_COPY } from "./clinic";
@@ -74,3 +75,5 @@ export const content: CatalogContent = {
     CAPSTONE_COPY,
   ),
 };
+
+export const defaultCatalog = createCatalog(content);

@@ -5,6 +5,25 @@ export {
   type ScheduleFsrsInput,
   type ScheduleFsrsOutput,
 } from "./fsrs-lite";
+
+export {
+  computeBundleXp,
+  computeStreaksFromActivity,
+  createEmptyLocalState,
+  deriveProgressSummary,
+  recordProgressEvent,
+  toLocalDateKey,
+  type DerivedProgressSummary,
+  type ProgressEvent,
+} from "./progress";
+
+export {
+  ProgressProvider,
+  useProgress,
+  type ProgressContextValue,
+  type ProgressProviderProps,
+} from "./ProgressProvider";
+
 export {
   computeLevelInfo,
   computeSkillRadar,

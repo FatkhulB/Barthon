@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { ArrowRight, Stethoscope } from "lucide-react";
 import { defaultCatalog } from "@/data";
+import { RichInlineText } from "@/components/ui/RichInlineText";
 
 export default function ClinicPage() {
   const cases = defaultCatalog.clinicCases();
@@ -37,7 +38,7 @@ export default function ClinicPage() {
                 {defaultCatalog.copy(c.titleId)}
               </h2>
               <p className="mt-1 line-clamp-2 text-xs text-[var(--color-muted-foreground)]">
-                {defaultCatalog.copy(c.symptomId)}
+                <RichInlineText text={defaultCatalog.copy(c.symptomId)} />
               </p>
             </div>
             <div className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-[var(--color-primary)]">

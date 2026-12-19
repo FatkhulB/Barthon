@@ -19,7 +19,14 @@ export function ShadowTextLayer({
     [enabled, currentCode, targetCode],
   );
 
-  if (!enabled || !overlay || overlay.complete) return null;
+  if (
+    !enabled ||
+    !overlay ||
+    overlay.complete ||
+    (currentCode.trim().length > 0 && !targetCode.startsWith(currentCode))
+  ) {
+    return null;
+  }
 
   return (
     <pre

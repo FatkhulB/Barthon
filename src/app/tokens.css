@@ -142,6 +142,27 @@
   --color-ref-4: #2DD4BF;
   --color-ref-5: #FBBF24;
   --color-ref-6: #F472B6;
+
+  /* Explicit Tailwind v4 & shadcn/ui Dark Bridge */
+  --background: var(--color-background);
+  --foreground: var(--color-foreground);
+  --card: var(--color-card);
+  --card-foreground: var(--color-card-foreground);
+  --popover: var(--color-card);
+  --popover-foreground: var(--color-card-foreground);
+  --primary: var(--color-primary);
+  --primary-foreground: var(--color-on-primary);
+  --secondary: var(--color-muted);
+  --secondary-foreground: var(--color-foreground);
+  --muted: var(--color-muted);
+  --muted-foreground: var(--color-muted-foreground);
+  --accent: var(--color-muted);
+  --accent-foreground: var(--color-foreground);
+  --destructive: var(--color-destructive);
+  --destructive-foreground: var(--color-on-destructive);
+  --border: var(--color-border);
+  --input: var(--color-input-border);
+  --ring: var(--color-ring);
 }
 
 /* Editor aliases */

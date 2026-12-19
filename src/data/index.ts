@@ -1,4 +1,5 @@
 import type { CatalogContent } from "@/data/types";
+import { CAPSTONE_COPY, CAPSTONES } from "./capstones";
 import { CAREER_COPY, CAREER_LABS } from "./career-labs";
 import { CLINIC_CASES, CLINIC_COPY } from "./clinic";
 import { DIAGNOSTIC_COPY } from "./copy/diagnostics";
@@ -7,6 +8,7 @@ import { UI_COPY } from "./copy/ui";
 import { DATASETS } from "./datasets";
 import { DOJO_ARENAS, DOJO_COPY } from "./dojo";
 import { DRILL_CARDS, DRILL_COPY } from "./drill";
+import { ALL_LABS, LABS_COPY } from "./labs";
 import {
   DYNAMIC_GENERATORS,
   MISSION_BRANCHES,
@@ -18,6 +20,7 @@ import { T3_COPY } from "./missions/t3";
 import { T4_COPY } from "./missions/t4";
 import { T5_COPY } from "./missions/t5";
 import { PLACEMENT_COPY, PLACEMENT_QUESTIONS } from "./placement";
+import { PLAYBOOK_COPY, PLAYBOOK_ENTRIES } from "./playbook";
 import { BOOTCAMP_TIERS } from "./tiers";
 
 function mergeCopy(
@@ -49,6 +52,9 @@ export const content: CatalogContent = {
   placement: PLACEMENT_QUESTIONS,
   drill: DRILL_CARDS,
   careerLabs: CAREER_LABS,
+  labs: ALL_LABS,
+  capstones: CAPSTONES,
+  playbook: PLAYBOOK_ENTRIES,
   copy: mergeCopy(
     UI_COPY,
     DIAGNOSTIC_COPY,
@@ -63,5 +69,8 @@ export const content: CatalogContent = {
     PLACEMENT_COPY,
     DRILL_COPY,
     CAREER_COPY,
+    PLAYBOOK_COPY,
+    LABS_COPY,
+    CAPSTONE_COPY,
   ),
 };

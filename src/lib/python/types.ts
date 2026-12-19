@@ -101,6 +101,7 @@ export interface DatasetTableMeta {
   name: string;
   columns: DatasetColumnMeta[];
   rowCount?: number;
+  role?: "dimension" | "fact";
 }
 
 export interface DatasetVarMeta {

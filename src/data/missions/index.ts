@@ -30,6 +30,7 @@ import {
 } from "./t0/05-loop-rekap-warung.branches";
 import { T1_BRANCHES, T1_DYNAMIC, T1_MISSIONS } from "./t1";
 import { T2_BRANCHES, T2_DYNAMIC, T2_MISSIONS } from "./t2";
+import { T3_BRANCHES, T3_DYNAMIC, T3_MISSIONS } from "./t3";
 
 export const MISSIONS: MissionSpec[] = [
   mission01VariabelAritmetika,
@@ -39,6 +40,7 @@ export const MISSIONS: MissionSpec[] = [
   mission05LoopRekapWarung,
   ...T1_MISSIONS,
   ...T2_MISSIONS,
+  ...T3_MISSIONS,
 ];
 
 export const MISSION_BRANCHES: MissionBranchSpec[] = [
@@ -49,6 +51,7 @@ export const MISSION_BRANCHES: MissionBranchSpec[] = [
   ...mission05Branches,
   ...T1_BRANCHES,
   ...T2_BRANCHES,
+  ...T3_BRANCHES,
 ];
 
 export const DYNAMIC_GENERATORS: Record<string, DynamicMissionGenerator> = {
@@ -59,4 +62,5 @@ export const DYNAMIC_GENERATORS: Record<string, DynamicMissionGenerator> = {
   [mission05LoopRekapWarung.id]: generateDynamic05,
   ...T1_DYNAMIC,
   ...T2_DYNAMIC,
+  ...T3_DYNAMIC,
 };

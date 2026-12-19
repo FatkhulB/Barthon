@@ -28,10 +28,14 @@ export function mulberry32(seed: number): () => number {
 
 function collectTargets(dataset: DatasetSpec): {
   tableNames: string[];
+  factTableNames: string[];
   varNames: string[];
   nullableMap: Record<string, string[]>;
 } {
   const tableNames = dataset.tables.map((t) => t.name);
+  const factTableNames = dataset.tables
+    .filter((t) => t.role === "fact")
+    .map((t) => t.name);
   const tableSet = new Set(tableNames);
   const varNames = dataset.variables
     .map((v) => v.name)
@@ -43,7 +47,7 @@ function collectTargets(dataset: DatasetSpec): {
       .filter((c) => c.nullable !== false)
       .map((c) => c.name);
   }
-  return { tableNames, varNames, nullableMap };
+  return { tableNames, factTableNames, varNames, nullableMap };
 }
 
 function buildPythonMutationScript(
@@ -51,7 +55,7 @@ function buildPythonMutationScript(
   dataset: DatasetSpec,
   rng: () => number,
 ): string {
-  const { tableNames, varNames, nullableMap } = collectTargets(dataset);
+  const { tableNames, factTableNames, varNames, nullableMap } = collectTargets(dataset);
   if (tableNames.length === 0 && varNames.length === 0) {
     return "";
   }
@@ -63,6 +67,7 @@ function buildPythonMutationScript(
   const outlierFactor = 500 + Math.floor(rng() * 500);
 
   const tablesJson = JSON.stringify(tableNames);
+  const factTablesJson = JSON.stringify(factTableNames);
   const varsJson = JSON.stringify(varNames);
   const nullableJson = JSON.stringify(nullableMap);
 
@@ -70,6 +75,7 @@ function buildPythonMutationScript(
 def _bt_apply_seed():
     import copy as _bt_copy
     _tables = ${tablesJson}
+    _fact_tables = ${factTablesJson}
     _vars = ${varsJson}
     _nullable = ${nullableJson}
     _seed = ${pickSeed}
@@ -209,7 +215,7 @@ def _bt_apply_seed():
 
     df_targets = [t for t in _tables if t in _g and _is_df(_g[t])]
     if _kind == "fanout":
-        fan_dfs = df_targets[1:] if len(df_targets) > 1 else df_targets
+        fan_dfs = [t for t in df_targets if t in _fact_tables] if _fact_tables else (df_targets[1:] if len(df_targets) > 1 else df_targets)
         for t in fan_dfs:
             _mutate_df(t, _g[t], "fanout")
     else:

@@ -35,6 +35,7 @@ df_penjualan_cabang = pd.DataFrame([
     {
       name: "df_wilayah",
       rowCount: 3,
+      role: "dimension",
       columns: [
         { name: "id", dtype: "int64", nullable: false },
         { name: "kode_wilayah", dtype: "object", nullable: false },
@@ -44,6 +45,7 @@ df_penjualan_cabang = pd.DataFrame([
     {
       name: "df_cabang",
       rowCount: 4,
+      role: "dimension",
       columns: [
         { name: "id", dtype: "int64", nullable: false },
         { name: "wilayah_id", dtype: "int64", nullable: false },
@@ -55,6 +57,7 @@ df_penjualan_cabang = pd.DataFrame([
     {
       name: "df_penjualan_cabang",
       rowCount: 8,
+      role: "fact",
       columns: [
         { name: "id", dtype: "int64", nullable: false },
         { name: "cabang_id", dtype: "int64", nullable: false },

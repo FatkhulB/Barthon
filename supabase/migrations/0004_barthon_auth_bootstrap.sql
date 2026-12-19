@@ -41,8 +41,8 @@ begin
 end;
 $$;
 
-drop trigger if exists on_auth_user_created_bq on auth.users;
-create trigger on_auth_user_created_bq
+drop trigger if exists on_auth_user_created_bt on auth.users;
+create trigger on_auth_user_created_bt
   after insert on auth.users
   for each row
   execute function private.bt_handle_new_auth_user();

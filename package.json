@@ -5,6 +5,7 @@
   "description": "Barthon — Personal Interactive Python Bootcamp & Practice Lab (Pemula -> Professional)",
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/prepare-pyodide.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint --max-warnings=0 .",

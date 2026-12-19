@@ -12,7 +12,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-export const bqUsers = pgTable("bt_users", {
+export const btUsers = pgTable("bt_users", {
   id: uuid("id").primaryKey(),
   email: text("email").notNull().unique(),
   displayName: text("display_name").notNull().default("Barthon Learner"),
@@ -45,12 +45,12 @@ export const bqUsers = pgTable("bt_users", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const bqSyncLogs = pgTable(
+export const btSyncLogs = pgTable(
   "bt_sync_logs",
   {
     userId: uuid("user_id")
       .notNull()
-      .references(() => bqUsers.id, { onDelete: "cascade" }),
+      .references(() => btUsers.id, { onDelete: "cascade" }),
     clientSyncId: text("client_sync_id").notNull(),
     summaryJson: jsonb("summary_json").notNull(),
     processedAt: timestamp("processed_at", { withTimezone: true })
@@ -60,12 +60,12 @@ export const bqSyncLogs = pgTable(
   (table) => [primaryKey({ columns: [table.userId, table.clientSyncId] })],
 );
 
-export const bqUserMissionProgress = pgTable(
+export const btUserMissionProgress = pgTable(
   "bt_user_mission_progress",
   {
     userId: uuid("user_id")
       .notNull()
-      .references(() => bqUsers.id, { onDelete: "cascade" }),
+      .references(() => btUsers.id, { onDelete: "cascade" }),
     missionId: text("mission_id").notNull(),
     bestStars: smallint("best_stars").notNull().default(0),
     bestEfficiencyScore: integer("best_efficiency_score").notNull().default(0),
@@ -78,13 +78,13 @@ export const bqUserMissionProgress = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.missionId] })],
 );
 
-export const bqMissionAttempts = pgTable(
+export const btMissionAttempts = pgTable(
   "bt_mission_attempts",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id")
       .notNull()
-      .references(() => bqUsers.id, { onDelete: "cascade" }),
+      .references(() => btUsers.id, { onDelete: "cascade" }),
     localAttemptId: text("local_attempt_id").notNull(),
     missionId: text("mission_id").notNull(),
     submittedCode: text("submitted_code").notNull().default(""),
@@ -104,12 +104,12 @@ export const bqMissionAttempts = pgTable(
   ],
 );
 
-export const bqSpacedRepetitionItems = pgTable(
+export const btSpacedRepetitionItems = pgTable(
   "bt_spaced_repetition_items",
   {
     userId: uuid("user_id")
       .notNull()
-      .references(() => bqUsers.id, { onDelete: "cascade" }),
+      .references(() => btUsers.id, { onDelete: "cascade" }),
     conceptKey: text("concept_key").notNull(),
     stability: real("stability").notNull().default(1),
     intervalDays: integer("interval_days").notNull().default(1),
@@ -122,11 +122,11 @@ export const bqSpacedRepetitionItems = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.conceptKey] })],
 );
 
-export const bqSavedDrafts = pgTable("bt_saved_drafts", {
+export const btSavedDrafts = pgTable("bt_saved_drafts", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: uuid("user_id")
     .notNull()
-    .references(() => bqUsers.id, { onDelete: "cascade" }),
+    .references(() => btUsers.id, { onDelete: "cascade" }),
   missionId: text("mission_id").notNull(),
   snapshotJson: jsonb("snapshot_json").notNull(),
   snapshotHash: text("snapshot_hash").notNull(),
@@ -134,12 +134,12 @@ export const bqSavedDrafts = pgTable("bt_saved_drafts", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const bqDojoRecords = pgTable(
+export const btDojoRecords = pgTable(
   "bt_dojo_records",
   {
     userId: uuid("user_id")
       .notNull()
-      .references(() => bqUsers.id, { onDelete: "cascade" }),
+      .references(() => btUsers.id, { onDelete: "cascade" }),
     arenaSlug: text("arena_slug").notNull(),
     bestScore: integer("best_score").notNull().default(0),
     bestCombo: integer("best_combo").notNull().default(0),
@@ -150,12 +150,12 @@ export const bqDojoRecords = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.arenaSlug] })],
 );
 
-export const bqDailyActivityLog = pgTable(
+export const btDailyActivityLog = pgTable(
   "bt_daily_activity_log",
   {
     userId: uuid("user_id")
       .notNull()
-      .references(() => bqUsers.id, { onDelete: "cascade" }),
+      .references(() => btUsers.id, { onDelete: "cascade" }),
     dateKey: text("date_key").notNull(),
     xpEarned: integer("xp_earned").notNull().default(0),
     sessionsCount: integer("sessions_count").notNull().default(0),
@@ -163,13 +163,13 @@ export const bqDailyActivityLog = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.dateKey] })],
 );
 
-export const bqMockExamSessions = pgTable(
+export const btMockExamSessions = pgTable(
   "bt_mock_exam_sessions",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id")
       .notNull()
-      .references(() => bqUsers.id, { onDelete: "cascade" }),
+      .references(() => btUsers.id, { onDelete: "cascade" }),
     localExamId: text("local_exam_id").notNull(),
     seed: text("seed").notNull(),
     scorePct: integer("score_pct").notNull(),
@@ -190,12 +190,12 @@ export const bqMockExamSessions = pgTable(
 export const btLeaderboardEntries = pgTable("bt_leaderboard_entries", {
   userId: uuid("user_id")
     .primaryKey()
-    .references(() => bqUsers.id, { onDelete: "cascade" }),
+    .references(() => btUsers.id, { onDelete: "cascade" }),
   displayName: text("display_name").notNull().default("Barthon Learner"),
   selectedTier: smallint("selected_tier").notNull().default(0),
   xpTotal: integer("xp_total").notNull().default(0),
   level: integer("level").notNull().default(1),
-  levelTitle: text("level_title").notNull().default("Row Rookie"),
+  levelTitle: text("level_title").notNull().default("Script Rookie"),
   streakCurrent: integer("streak_current").notNull().default(0),
   longestStreak: integer("longest_streak").notNull().default(0),
   missionsCompleted: integer("missions_completed").notNull().default(0),

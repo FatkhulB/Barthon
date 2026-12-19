@@ -35,12 +35,12 @@ set search_path = ''
 as $$
 begin
   if lvl >= 30 then return 'Barthon Architect';
-  elsif lvl >= 20 then return 'Data Alchemist';
-  elsif lvl >= 15 then return 'Window Pro';
-  elsif lvl >= 10 then return 'Join Crafter';
+  elsif lvl >= 20 then return 'Pipeline Alchemist';
+  elsif lvl >= 15 then return 'Pandas Pro';
+  elsif lvl >= 10 then return 'Dict Crafter';
   elsif lvl >= 5 then return 'Loop Runner';
   end if;
-  return 'Row Rookie';
+  return 'Script Rookie';
 end;
 $$;
 
@@ -50,7 +50,7 @@ create table if not exists public.bt_leaderboard_entries (
   selected_tier smallint not null default 0 check (selected_tier between 0 and 5),
   xp_total integer not null default 0,
   level integer not null default 1 check (level between 1 and 99),
-  level_title text not null default 'Row Rookie',
+  level_title text not null default 'Script Rookie',
   streak_current integer not null default 0,
   longest_streak integer not null default 0,
   missions_completed integer not null default 0,

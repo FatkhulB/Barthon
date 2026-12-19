@@ -46,9 +46,14 @@ describe("Supabase bt_* SQL migrations & Drizzle schema", () => {
     expect(m4).toContain("drop trigger if exists");
     expect(m4).toContain("on auth.users");
 
-    expect(schema.bqUsers).toBeDefined();
-    expect(schema.bqSyncLogs).toBeDefined();
-    expect(schema.bqSavedDrafts).toBeDefined();
+    expect(m3).toContain("script rookie");
+    expect(m3).not.toContain("row rookie");
+    expect(m4).toContain("on_auth_user_created_bt");
+    expect(m4).not.toContain("on_auth_user_created_bq");
+
+    expect(schema.btUsers).toBeDefined();
+    expect(schema.btSyncLogs).toBeDefined();
+    expect(schema.btSavedDrafts).toBeDefined();
     expect(schema.btLeaderboardEntries).toBeDefined();
   });
 });

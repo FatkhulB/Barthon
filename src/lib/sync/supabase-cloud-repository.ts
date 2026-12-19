@@ -381,7 +381,7 @@ export class SupabaseCloudRepository implements CloudRepository {
         | 5,
       xpTotal: Number(row.xp_total ?? 0),
       level: Number(row.level ?? 1),
-      levelTitle: String(row.level_title || "Row Rookie"),
+      levelTitle: String(row.level_title || "Script Rookie"),
       streakCurrent: Number(row.streak_current ?? 0),
       longestStreak: Number(row.longest_streak ?? 0),
       missionsCompleted: Number(row.missions_completed ?? 0),

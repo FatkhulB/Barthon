@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { defaultCatalog } from "@/data";
 import type { MissionBranchSpec, MissionSpec } from "@/lib/catalog";
+import type { LessonPositionInfo } from "@/lib/learning/lesson-position";
 import { useProgress } from "@/lib/progress";
 import { buildTutorialPlan, maskForChallenge } from "@/lib/studio";
+import { cn } from "@/lib/utils";
 import { RichInlineText } from "@/components/ui/RichInlineText";
 import { DatasetExplorer } from "./DatasetExplorer";
 import { DeepConceptPanel } from "./DeepConceptPanel";
@@ -31,9 +33,12 @@ interface PythonStudioProps {
   initialMode?: "tutorial" | "challenge";
   seed?: string;
   nextMissionHref?: string;
+  lessonPosition?: LessonPositionInfo | null;
   onBranchChange: (branchId: string) => void;
   onRetryDynamic: () => void;
 }
+
+const LEFT_PANEL_STORAGE_KEY = "barthon-studio-left-collapsed";
 
 export function PythonStudio({
   mission,
@@ -42,6 +47,7 @@ export function PythonStudio({
   initialMode = "tutorial",
   seed = "default",
   nextMissionHref,
+  lessonPosition,
   onBranchChange,
   onRetryDynamic,
 }: PythonStudioProps) {
@@ -50,8 +56,30 @@ export function PythonStudio({
   const [lineageMode, setLineageMode] = useState<"precedents" | "dependents">("precedents");
   const [modalOpen, setModalOpen] = useState(false);
   const [lineageRev, setLineageRev] = useState(0);
+  const [leftCollapsed, setLeftCollapsed] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      setLeftCollapsed(window.localStorage.getItem(LEFT_PANEL_STORAGE_KEY) === "1");
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const toggleLeftPanel = () => {
+    setLeftCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(LEFT_PANEL_STORAGE_KEY, next ? "1" : "0");
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   const activeBranch = branches.find((b) => b.branchId === activeBranchId);
   const effectiveMission = activeBranch?.mission ?? mission;
@@ -135,8 +163,11 @@ export function PythonStudio({
       ? session.state.lastResult.error.lineno
       : undefined;
 
+  const progressRatio =
+    plan.totalSteps > 0 ? plan.completedCount / plan.totalSteps : 0;
+
   return (
-    <div ref={containerRef} className="relative flex flex-col gap-4">
+    <div ref={containerRef} className="relative flex flex-col gap-3">
       <StudioMissionHeader
         mission={mission}
         title={resolveCopy(effectiveMission.titleId, effectiveMission.copyParams)}
@@ -145,11 +176,15 @@ export function PythonStudio({
         branches={branches}
         activeBranchId={activeBranchId}
         bestStars={summary.stars[mission.id] ?? 0}
+        lessonPosition={lessonPosition}
+        progressRatio={progressRatio}
+        checking={session.state.status === "grading"}
+        onCheck={handleCheck}
         onModeChange={setMode}
         onBranchChange={onBranchChange}
       />
 
-      <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] px-4 py-3 text-xs leading-relaxed text-[var(--color-foreground)]">
+      <div className="rounded-2xl border border-transparent bg-[var(--color-card)] px-4 py-3 text-xs leading-relaxed text-[var(--color-foreground)] shadow-[0_0_0_1px_var(--color-border)]">
         <RichInlineText text={resolveCopy(effectiveMission.briefId, effectiveMission.copyParams)} />
       </div>
 
@@ -164,21 +199,28 @@ export function PythonStudio({
         />
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <div className="space-y-4">
-          <DatasetExplorer
-            dataset={dataset}
-            lineage={session.state.lineage?.links}
-            onInsertToken={insertToken}
-          />
-          {mode === "tutorial" && (
-            <StepChecklist
-              plan={plan}
-              resolveCopy={resolveCopy}
-              copyParams={effectiveMission.copyParams}
+      <div
+        className={cn(
+          "grid gap-4",
+          leftCollapsed ? "lg:grid-cols-1" : "lg:grid-cols-[260px_minmax(0,1fr)]",
+        )}
+      >
+        {!leftCollapsed && (
+          <div className="space-y-4">
+            <DatasetExplorer
+              dataset={dataset}
+              lineage={session.state.lineage?.links}
+              onInsertToken={insertToken}
             />
-          )}
-        </div>
+            {mode === "tutorial" && (
+              <StepChecklist
+                plan={plan}
+                resolveCopy={resolveCopy}
+                copyParams={effectiveMission.copyParams}
+              />
+            )}
+          </div>
+        )}
 
         <div className="min-w-0 space-y-3">
           <StudioToolbar
@@ -186,10 +228,11 @@ export function PythonStudio({
             canUndo={session.state.undoStack.length > 0}
             canRedo={session.state.redoStack.length > 0}
             styleMode={session.state.styleMode}
-            hasGrading={true}
+            hasGrading={false}
             engineReady={session.engineReady}
+            leftCollapsed={leftCollapsed}
+            onToggleLeftPanel={toggleLeftPanel}
             onRun={handleRun}
-            onCheck={handleCheck}
             onFormat={() => session.dispatch({ type: "APPLY_STYLE" })}
             onToggleStyleMode={() =>
               session.dispatch({

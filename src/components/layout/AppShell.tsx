@@ -1,13 +1,18 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { isFocusedRoute } from "@/lib/learning/chapter-labels";
 import { useProgress } from "@/lib/progress";
 import { CloudAccountModal } from "@/components/auth/CloudAccountModal";
 import { AppNavbar } from "./AppNavbar";
+import { BottomTabBar } from "./BottomTabBar";
 import { CommandPalette } from "./CommandPalette";
 import { LiveKeystrokeHud } from "./LiveKeystrokeHud";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname() ?? "";
+  const focused = isFocusedRoute(pathname);
   const { state } = useProgress();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [cloudOpen, setCloudOpen] = useState(false);
@@ -39,7 +44,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         onOpenPalette={() => setPaletteOpen(true)}
         onOpenCloud={() => setCloudOpen(true)}
       />
-      <div className="flex-1">{children}</div>
+      <div className={focused ? "flex-1" : "flex-1 pb-20 lg:pb-0"}>{children}</div>
+      <BottomTabBar />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       <CloudAccountModal open={cloudOpen} onClose={() => setCloudOpen(false)} />
       <LiveKeystrokeHud enabled={hudEnabled} />

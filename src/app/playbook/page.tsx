@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { BookOpen, Search } from "lucide-react";
 import { defaultCatalog } from "@/data";
+import { formatChapterBadge } from "@/lib/learning/chapter-labels";
 import { cn } from "@/lib/utils";
 
 export default function PlaybookPage() {
@@ -79,7 +80,9 @@ export default function PlaybookPage() {
           >
             <div className="flex items-center justify-between text-[10px]">
               <span className="font-bold text-[var(--color-primary)]">{entry.category}</span>
-              <span className="tabular-cell text-[var(--color-muted-foreground)]">Tier {entry.tier}</span>
+              <span className="tabular-cell text-[var(--color-muted-foreground)]">
+                {formatChapterBadge(entry.tier)}
+              </span>
             </div>
             <h2 className="tabular-cell mt-1.5 text-sm font-bold text-[var(--color-foreground)]">
               {entry.name}

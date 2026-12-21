@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { defaultCatalog } from "@/data";
+import { computeLessonPosition } from "@/lib/learning/lesson-position";
 import { PythonStudio } from "@/components/studio";
 import { TierOnboardingModal } from "@/components/mascot/TierOnboardingModal";
 
@@ -40,12 +41,22 @@ export function LearnMissionClient({
   }, [mission, staticBranches, dynamicSeed]);
 
   const allMissions = useMemo(() => defaultCatalog.listMissions(), []);
-  const nextMissionHref = useMemo(() => {
-    if (!mission) return undefined;
-    const idx = allMissions.findIndex((m) => m.id === mission.id);
-    const next = idx >= 0 ? allMissions[idx + 1] : undefined;
-    return next ? `/learn/${next.tier}/${next.slug}` : undefined;
-  }, [allMissions, mission]);
+  const lessonPosition = useMemo(
+    () =>
+      mission
+        ? computeLessonPosition(
+            allMissions.map((m) => ({
+              id: m.id,
+              tier: m.tier,
+              slug: m.slug,
+              title: defaultCatalog.copy(m.titleId, m.copyParams),
+            })),
+            mission.id,
+          )
+        : null,
+    [allMissions, mission],
+  );
+  const nextMissionHref = lessonPosition?.nextHref;
 
   if (!mission) {
     return (
@@ -62,7 +73,7 @@ export function LearnMissionClient({
       : initialBranchId ?? staticBranches[0]?.branchId;
 
   return (
-    <main className="mx-auto max-w-[1380px] px-4 py-5 sm:px-6">
+    <main className="mx-auto max-w-[1380px] px-3 py-3 sm:px-6 sm:py-4">
       <PythonStudio
         key={`${mission.id}-${activeBranchId ?? "base"}-${dynamicSeed ?? "static"}`}
         mission={mission}
@@ -71,6 +82,7 @@ export function LearnMissionClient({
         initialMode={initialMode}
         seed={dynamicSeed ?? activeBranchId ?? "default"}
         nextMissionHref={nextMissionHref}
+        lessonPosition={lessonPosition}
         onBranchChange={(branchId) => {
           setDynamicSeed(null);
           router.replace(`/learn/${mission.tier}/${mission.slug}?branch=${encodeURIComponent(branchId)}`);

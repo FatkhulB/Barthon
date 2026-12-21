@@ -41,8 +41,8 @@ interface TutorialPopupProps {
   onInsertExample?: (code: string) => void;
 }
 
-const DEFAULT_POPUP_WIDTH = 356;
-const DEFAULT_POPUP_MAX_HEIGHT = 460;
+const DEFAULT_POPUP_WIDTH = 336;
+const DEFAULT_POPUP_MAX_HEIGHT = 440;
 
 export function TutorialPopup({
   step,
@@ -121,17 +121,17 @@ export function TutorialPopup({
     };
   };
 
-  const onPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+  const handleMove = useCallback((clientX: number, clientY: number, pointerId: number) => {
     const drag = dragRef.current;
-    if (!drag || drag.pointerId !== e.pointerId) return;
-    const dx = e.clientX - drag.startX;
-    const dy = e.clientY - drag.startY;
+    if (!drag || drag.pointerId !== pointerId) return;
+    const dx = clientX - drag.startX;
+    const dy = clientY - drag.startY;
     if (!drag.captured && !shouldStartDrag(dx, dy, DRAG_THRESHOLD_PX)) return;
     if (!drag.captured) {
       drag.captured = true;
       if (drag.target === "pill") pillDraggedRef.current = true;
       try {
-        drag.el.setPointerCapture(e.pointerId);
+        drag.el.setPointerCapture(pointerId);
       } catch {
         // ignore synthetic capture failures
       }
@@ -145,15 +145,15 @@ export function TutorialPopup({
     );
     if (drag.target === "popup") setPopupPos(clamped);
     else setPillPos(clamped);
-  };
+  }, []);
 
-  const endDrag = (e: React.PointerEvent<HTMLElement>) => {
+  const handleEnd = useCallback((pointerId: number) => {
     const drag = dragRef.current;
-    if (!drag || drag.pointerId !== e.pointerId) return;
+    if (!drag || drag.pointerId !== pointerId) return;
     dragRef.current = null;
     if (drag.captured) {
       try {
-        drag.el.releasePointerCapture(e.pointerId);
+        drag.el.releasePointerCapture(pointerId);
       } catch {
         // ignore
       }
@@ -172,7 +172,26 @@ export function TutorialPopup({
         );
       }
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onWinMove = (e: PointerEvent) => handleMove(e.clientX, e.clientY, e.pointerId);
+    const onWinUp = (e: PointerEvent) => handleEnd(e.pointerId);
+    window.addEventListener("pointermove", onWinMove);
+    window.addEventListener("pointerup", onWinUp);
+    window.addEventListener("pointercancel", onWinUp);
+    return () => {
+      window.removeEventListener("pointermove", onWinMove);
+      window.removeEventListener("pointerup", onWinUp);
+      window.removeEventListener("pointercancel", onWinUp);
+    };
+  }, [handleMove, handleEnd]);
+
+  const onPointerMove = (e: React.PointerEvent<HTMLElement>) =>
+    handleMove(e.clientX, e.clientY, e.pointerId);
+
+  const endDrag = (e: React.PointerEvent<HTMLElement>) => handleEnd(e.pointerId);
 
   const onHandleKeyDown = (e: React.KeyboardEvent<HTMLElement>, target: "popup" | "pill") => {
     if (target === "pill") pillDraggedRef.current = false;
@@ -274,7 +293,7 @@ export function TutorialPopup({
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         onKeyDown={(e) => onHandleKeyDown(e, "popup")}
-        className="flex shrink-0 cursor-grab items-center justify-between gap-2 border-b border-[var(--color-border)] bg-[var(--color-header-surface)] px-3 py-2 select-none active:cursor-grabbing"
+        className="flex shrink-0 touch-none cursor-grab items-center justify-between gap-2 border-b border-[var(--color-border)] bg-[var(--color-header-surface)] px-3 py-2 select-none active:cursor-grabbing"
       >
         <div className="flex min-w-0 items-center gap-2">
           <GripHorizontal className="h-4 w-4 shrink-0 text-[var(--color-muted-foreground)]" aria-hidden="true" />

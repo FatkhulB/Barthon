@@ -54,14 +54,50 @@ export function StudioMissionHeader({
 
   return (
     <header className="rounded-2xl border border-transparent bg-[var(--color-card)] p-3 shadow-[0_0_0_1px_var(--color-border),0_4px_14px_rgba(15,23,42,0.05)] sm:p-4">
-      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-        <Link
-          href="/tracks"
-          aria-label="Kembali ke peta belajar"
-          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-sheet-surface)] text-[var(--color-foreground)] transition-colors hover:border-[var(--color-primary)] sm:min-h-9 sm:min-w-9"
-        >
-          <X className="h-4 w-4" aria-hidden="true" />
-        </Link>
+      <div className="flex flex-col gap-2 md:flex-row md:flex-nowrap md:items-center md:gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <Link
+            href="/tracks"
+            aria-label="Kembali ke peta belajar"
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-sheet-surface)] text-[var(--color-foreground)] transition-colors hover:border-[var(--color-primary)] sm:min-h-9 sm:min-w-9"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </Link>
+
+          {/* Breadcrumb & prev/next chevrons */}
+          <div className="flex min-w-0 flex-1 items-center justify-between gap-1 md:flex-none md:justify-start">
+            {lessonPosition?.prevHref ? (
+              <Link
+                href={lessonPosition.prevHref}
+                aria-label="Misi sebelumnya"
+                className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-sheet-surface)] text-[var(--color-foreground)] hover:border-[var(--color-primary)] sm:min-h-9 sm:min-w-9"
+              >
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            ) : (
+              <span className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-[var(--color-border)]/50 text-[var(--color-muted-foreground)]/40 sm:min-h-9 sm:min-w-9">
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              </span>
+            )}
+            <span className="tabular-cell whitespace-nowrap px-1.5 text-xs font-bold text-[var(--color-primary)]">
+              Bab {chapterNum}
+              {missionNum ? ` › Misi ${missionNum}` : ` · ${mission.moduleCode}`}
+            </span>
+            {lessonPosition?.nextHref ? (
+              <Link
+                href={lessonPosition.nextHref}
+                aria-label="Misi berikutnya"
+                className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-sheet-surface)] text-[var(--color-foreground)] hover:border-[var(--color-primary)] sm:min-h-9 sm:min-w-9"
+              >
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            ) : (
+              <span className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-[var(--color-border)]/50 text-[var(--color-muted-foreground)]/40 sm:min-h-9 sm:min-w-9">
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </span>
+            )}
+          </div>
+        </div>
 
         {/* Segmented progress bar */}
         <div
@@ -70,7 +106,7 @@ export function StudioMissionHeader({
           aria-valuenow={pct}
           aria-valuemin={0}
           aria-valuemax={100}
-          className="hidden h-2.5 min-w-[100px] flex-1 overflow-hidden rounded-full bg-[var(--color-muted)] md:block"
+          className="hidden h-2.5 min-w-[80px] flex-1 overflow-hidden rounded-full bg-[var(--color-muted)] md:block"
         >
           <div
             className="h-full rounded-full bg-[var(--color-primary)] transition-[width] duration-300"
@@ -78,46 +114,12 @@ export function StudioMissionHeader({
           />
         </div>
 
-        {/* Breadcrumb & prev/next chevrons */}
-        <div className="flex min-w-0 flex-1 items-center gap-1 md:flex-none">
-          {lessonPosition?.prevHref ? (
-            <Link
-              href={lessonPosition.prevHref}
-              aria-label="Misi sebelumnya"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-sheet-surface)] text-[var(--color-foreground)] hover:border-[var(--color-primary)] sm:min-h-9 sm:min-w-9"
-            >
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          ) : (
-            <span className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-[var(--color-border)]/50 text-[var(--color-muted-foreground)]/40">
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-            </span>
-          )}
-          <span className="tabular-cell truncate px-1.5 text-xs font-bold text-[var(--color-primary)]">
-            Bab {chapterNum}
-            {missionNum ? ` › Misi ${missionNum}` : ` · ${mission.moduleCode}`}
-          </span>
-          {lessonPosition?.nextHref ? (
-            <Link
-              href={lessonPosition.nextHref}
-              aria-label="Misi berikutnya"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-sheet-surface)] text-[var(--color-foreground)] hover:border-[var(--color-primary)] sm:min-h-9 sm:min-w-9"
-            >
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          ) : (
-            <span className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-[var(--color-border)]/50 text-[var(--color-muted-foreground)]/40">
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </span>
-          )}
-        </div>
-
         {/* Mode switch & primary Periksa CTA */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full items-center justify-between gap-2 md:w-auto md:justify-end">
           <div
             role="group"
             aria-label="Mode latihan"
-            className="inline-flex rounded-xl border border-[var(--color-border)] bg-[var(--color-sheet-surface)] p-0.5 text-xs"
+            className="inline-flex shrink-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-sheet-surface)] p-0.5 text-xs"
           >
             <button
               type="button"
@@ -131,7 +133,7 @@ export function StudioMissionHeader({
               )}
             >
               <Compass className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Tutorial</span>
+              <span>Tutorial</span>
             </button>
             <button
               type="button"
@@ -145,7 +147,7 @@ export function StudioMissionHeader({
               )}
             >
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Tantangan</span>
+              <span>Tantangan</span>
             </button>
           </div>
 
@@ -154,7 +156,7 @@ export function StudioMissionHeader({
               type="button"
               disabled={checking}
               onClick={onCheck}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--color-accent)] px-4 text-xs font-bold text-[var(--color-on-accent)] transition-opacity hover:opacity-90 disabled:opacity-50 sm:min-h-9"
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-[var(--color-accent)] px-4 text-xs font-bold text-[var(--color-on-accent)] transition-opacity hover:opacity-90 disabled:opacity-50 sm:min-h-9"
             >
               {checking ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />

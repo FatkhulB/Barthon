@@ -2,8 +2,19 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowLeft, Compass, ShieldCheck, Star } from "lucide-react";
+import {
+  CheckSquare,
+  ChevronLeft,
+  ChevronRight,
+  Compass,
+  Loader2,
+  ShieldCheck,
+  Star,
+  X,
+} from "lucide-react";
 import type { MissionBranchSpec, MissionSpec } from "@/lib/catalog";
+import { formatChapterNumber } from "@/lib/learning/chapter-labels";
+import type { LessonPositionInfo } from "@/lib/learning/lesson-position";
 import { cn } from "@/lib/utils";
 
 interface StudioMissionHeaderProps {
@@ -14,6 +25,10 @@ interface StudioMissionHeaderProps {
   branches: MissionBranchSpec[];
   activeBranchId?: string;
   bestStars: number;
+  lessonPosition?: LessonPositionInfo | null;
+  progressRatio?: number;
+  checking?: boolean;
+  onCheck?: () => void;
   onModeChange: (mode: "tutorial" | "challenge") => void;
   onBranchChange: (branchId: string) => void;
 }
@@ -26,30 +41,145 @@ export function StudioMissionHeader({
   branches,
   activeBranchId,
   bestStars,
+  lessonPosition,
+  progressRatio = 0,
+  checking = false,
+  onCheck,
   onModeChange,
   onBranchChange,
 }: StudioMissionHeaderProps) {
+  const chapterNum = lessonPosition?.chapterNumber ?? formatChapterNumber(mission.tier);
+  const missionNum = lessonPosition?.missionNumberInChapter;
+  const pct = Math.max(0, Math.min(100, Math.round(progressRatio * 100)));
+
   return (
-    <header className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+    <header className="rounded-2xl border border-transparent bg-[var(--color-card)] p-3 shadow-[0_0_0_1px_var(--color-border),0_4px_14px_rgba(15,23,42,0.05)] sm:p-4">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <Link
+          href="/tracks"
+          aria-label="Kembali ke peta belajar"
+          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-sheet-surface)] text-[var(--color-foreground)] transition-colors hover:border-[var(--color-primary)] sm:min-h-9 sm:min-w-9"
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
+        </Link>
+
+        {/* Segmented progress bar */}
+        <div
+          role="progressbar"
+          aria-label="Progres misi aktif"
+          aria-valuenow={pct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          className="hidden h-2.5 min-w-[100px] flex-1 overflow-hidden rounded-full bg-[var(--color-muted)] md:block"
+        >
+          <div
+            className="h-full rounded-full bg-[var(--color-primary)] transition-[width] duration-300"
+            style={{ width: `${Math.max(pct, 6)}%` }}
+          />
+        </div>
+
+        {/* Breadcrumb & prev/next chevrons */}
+        <div className="flex min-w-0 flex-1 items-center gap-1 md:flex-none">
+          {lessonPosition?.prevHref ? (
             <Link
-              href="/tracks"
-              className="inline-flex items-center gap-1 font-semibold text-[var(--color-muted-foreground)] hover:text-[var(--color-primary)]"
+              href={lessonPosition.prevHref}
+              aria-label="Misi sebelumnya"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-sheet-surface)] text-[var(--color-foreground)] hover:border-[var(--color-primary)] sm:min-h-9 sm:min-w-9"
             >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Jalur
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </Link>
-            <span className="tabular-cell rounded-full bg-[var(--color-primary)]/12 px-2 py-0.5 font-bold text-[var(--color-primary)]">
-              Tier {mission.tier} · {mission.moduleCode}
+          ) : (
+            <span className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-[var(--color-border)]/50 text-[var(--color-muted-foreground)]/40">
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </span>
+          )}
+          <span className="tabular-cell truncate px-1.5 text-xs font-bold text-[var(--color-primary)]">
+            Bab {chapterNum}
+            {missionNum ? ` › Misi ${missionNum}` : ` · ${mission.moduleCode}`}
+          </span>
+          {lessonPosition?.nextHref ? (
+            <Link
+              href={lessonPosition.nextHref}
+              aria-label="Misi berikutnya"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-sheet-surface)] text-[var(--color-foreground)] hover:border-[var(--color-primary)] sm:min-h-9 sm:min-w-9"
+            >
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          ) : (
+            <span className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-[var(--color-border)]/50 text-[var(--color-muted-foreground)]/40">
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </span>
+          )}
+        </div>
+
+        {/* Mode switch & primary Periksa CTA */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label="Mode latihan"
+            className="inline-flex rounded-xl border border-[var(--color-border)] bg-[var(--color-sheet-surface)] p-0.5 text-xs"
+          >
+            <button
+              type="button"
+              onClick={() => onModeChange("tutorial")}
+              aria-pressed={mode === "tutorial"}
+              className={cn(
+                "inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 font-semibold sm:min-h-8",
+                mode === "tutorial"
+                  ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
+                  : "text-[var(--color-muted-foreground)]",
+              )}
+            >
+              <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Tutorial</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onModeChange("challenge")}
+              aria-pressed={mode === "challenge"}
+              className={cn(
+                "inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 font-semibold sm:min-h-8",
+                mode === "challenge"
+                  ? "bg-[var(--color-accent)] text-[var(--color-on-accent)]"
+                  : "text-[var(--color-muted-foreground)]",
+              )}
+            >
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Tantangan</span>
+            </button>
+          </div>
+
+          {onCheck && (
+            <button
+              type="button"
+              disabled={checking}
+              onClick={onCheck}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--color-accent)] px-4 text-xs font-bold text-[var(--color-on-accent)] transition-opacity hover:opacity-90 disabled:opacity-50 sm:min-h-9"
+            >
+              {checking ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>Periksa</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Title, stars, and branch pills */}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-border)] pt-2.5">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-base font-bold tracking-tight text-[var(--color-foreground)] sm:text-lg">
+              {title}
+            </h1>
             {mission.isBoss && (
-              <span className="rounded-full bg-[var(--color-accent)]/15 px-2 py-0.5 font-bold text-[var(--color-accent)]">
-                Boss Fight
+              <span className="rounded-full bg-[var(--color-accent)]/15 px-2 py-0.5 text-[10px] font-bold text-[var(--color-accent)]">
+                Boss
               </span>
             )}
-            <span className="inline-flex items-center gap-1 text-[var(--color-muted-foreground)]">
+            <span className="inline-flex items-center gap-0.5" aria-label={`${bestStars} dari 3 bintang`}>
               {[1, 2, 3].map((n) => (
                 <Star
                   key={n}
@@ -64,67 +194,30 @@ export function StudioMissionHeader({
               ))}
             </span>
           </div>
-          <h1 className="text-lg font-bold tracking-tight text-[var(--color-foreground)] sm:text-xl">
-            {title}
-          </h1>
           <p className="text-xs text-[var(--color-muted-foreground)]">{subtitle}</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div
-            role="group"
-            aria-label="Mode latihan"
-            className="inline-flex rounded-lg border border-[var(--color-border)] bg-[var(--color-sheet-surface)] p-0.5 text-xs"
-          >
-            <button
-              type="button"
-              onClick={() => onModeChange("tutorial")}
-              className={cn(
-                "inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-semibold",
-                mode === "tutorial"
-                  ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
-                  : "text-[var(--color-muted-foreground)]",
-              )}
-            >
-              <Compass className="h-3.5 w-3.5" aria-hidden="true" />
-              Tutorial
-            </button>
-            <button
-              type="button"
-              onClick={() => onModeChange("challenge")}
-              className={cn(
-                "inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-semibold",
-                mode === "challenge"
-                  ? "bg-[var(--color-accent)] text-[var(--color-on-accent)]"
-                  : "text-[var(--color-muted-foreground)]",
-              )}
-            >
-              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              Tantangan
-            </button>
+        {branches.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Pilih tingkat cabang">
+            {branches.map((branch) => (
+              <button
+                key={branch.branchId}
+                type="button"
+                aria-pressed={activeBranchId === branch.branchId}
+                onClick={() => onBranchChange(branch.branchId)}
+                className={cn(
+                  "min-h-[36px] rounded-lg border px-2.5 text-[11px] font-semibold transition-colors",
+                  activeBranchId === branch.branchId
+                    ? "border-[var(--color-primary)] bg-[var(--color-primary)]/12 text-[var(--color-primary)]"
+                    : "border-[var(--color-border)] bg-[var(--color-sheet-surface)] text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]",
+                )}
+              >
+                {branch.difficultyLabel}
+              </button>
+            ))}
           </div>
-        </div>
+        )}
       </div>
-
-      {branches.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[var(--color-border)] pt-2.5">
-          {branches.map((branch) => (
-            <button
-              key={branch.branchId}
-              type="button"
-              onClick={() => onBranchChange(branch.branchId)}
-              className={cn(
-                "rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors",
-                activeBranchId === branch.branchId
-                  ? "border-[var(--color-primary)] bg-[var(--color-primary)]/12 text-[var(--color-primary)]"
-                  : "border-[var(--color-border)] bg-[var(--color-sheet-surface)] text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]",
-              )}
-            >
-              {branch.difficultyLabel}
-            </button>
-          ))}
-        </div>
-      )}
     </header>
   );
 }

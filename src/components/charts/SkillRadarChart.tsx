@@ -9,9 +9,9 @@ interface SkillRadarChartProps {
 }
 
 const AXIS_LABELS: Record<RadarAxis, string> = {
-  corePython: "Core Python",
-  dataCleaning: "Data Cleaning",
-  pandasAnalytics: "pandas Analytics",
+  corePython: "Python Inti",
+  dataCleaning: "Pembersihan Data",
+  pandasAnalytics: "Analitik pandas",
   architecturePerformance: "Arsitektur & Perf",
   speedShortcuts: "Kecepatan & Dojo",
   automationEtl: "ETL & Otomasi",

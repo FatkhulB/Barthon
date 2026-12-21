@@ -109,7 +109,7 @@
   --color-accent: #FBBF24;           /* 10.48:1 with #1C1917 / 12.08:1 with #020617 */
   --color-on-accent: #1C1917;
   --color-accent-soft: #D97706;
-  --color-on-accent-soft: #FFFFFF;
+  --color-on-accent-soft: #1C1917;
 
   --color-background: #020617;
   --color-sheet-surface: #0B1120;
